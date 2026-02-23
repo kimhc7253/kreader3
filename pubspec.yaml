@@ -1,0 +1,58 @@
+name: kreader
+description: "Lightweight eBook & text file reader supporting .txt, .epub, and .zip archives."
+publish_to: 'none'
+
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Navigation
+  go_router: ^14.0.0
+
+  # State Management
+  flutter_riverpod: ^2.6.1
+  riverpod_annotation: ^2.6.1
+
+  # Local Database
+  drift: ^2.22.0
+  sqlite3_flutter_libs: ^0.5.0
+  path_provider: ^2.1.4
+  path: ^1.9.0
+
+  # File Access
+  file_picker: ^8.1.4
+
+  # Archive (zip) Support
+  archive: ^3.6.1
+
+  # EPUB Rendering
+
+  # Theming
+  flex_color_scheme: ^8.0.0
+
+  cupertino_icons: ^1.0.8
+  epub_view: ^3.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+
+  flutter_lints: ^6.0.0
+
+  # Code generation
+  drift_dev: ^2.22.0
+  riverpod_generator: ^2.6.1
+  build_runner: ^2.4.13
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/

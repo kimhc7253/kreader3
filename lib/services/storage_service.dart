@@ -1,0 +1,22 @@
+import '../models/book.dart';
+import '../models/reading_position.dart';
+import '../models/recent_entry.dart';
+
+abstract class StorageService {
+  // 서재
+  Future<List<Book>> getBooks();
+  Future<void> addBook(Book book);
+  Future<void> deleteBook(String bookId);
+
+  // 읽기 위치
+  Future<ReadingPosition?> getPosition(String bookId);
+  Future<void> savePosition(ReadingPosition position);
+
+  // Recent
+  Future<List<RecentEntry>> getRecent({int limit = 20});
+  Future<void> recordOpen(String bookId, {String? entryPath});
+
+  // 설정
+  Future<String?> getSetting(String key);
+  Future<void> setSetting(String key, String value);
+}

@@ -603,7 +603,7 @@ lib/
 4. [ ] `services/archive_service_impl.dart` — archive 패키지 스트리밍 파싱
 5. [ ] `features/library/` — 서재 화면 및 Provider
 6. [ ] `features/reader/txt_reader.dart` — ListView.builder + Isolate 청크 로딩
-7. [ ] `features/reader/epub_reader.dart` — vocsy_epub_viewer 연동
+7. [ ] `features/reader/epub_reader.dart` — epub_view 연동
 8. [ ] `features/archive/` — 압축 파일 브라우저 화면
 9. [ ] `features/recent/` — Recent 목록 및 이어읽기
 10. [ ] `features/settings/` — 폰트·테마 설정
@@ -621,7 +621,7 @@ dependencies:
   file_picker: ^8.x
   path_provider: ^2.x
   archive: ^3.x              # zip 스트리밍 파싱
-  vocsy_epub_viewer: ^1.x    # EPUB 렌더링
+  epub_view: ^3.x            # EPUB 렌더링 (순수 Flutter 위젯)
   flex_color_scheme: ^8.x    # 테마
 
 dev_dependencies:
