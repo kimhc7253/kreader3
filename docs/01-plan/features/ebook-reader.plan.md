@@ -3,7 +3,7 @@
 > **Summary**: Android(+iOS) 크로스플랫폼 eBook/텍스트 파일 리더 앱
 >
 > **Project**: kreader
-> **Version**: 0.2.0
+> **Version**: 0.3.0
 > **Author**: kimhc
 > **Date**: 2026-02-23
 > **Status**: Draft
@@ -36,8 +36,12 @@ Android를 주 타겟으로 하되, 향후 iOS 지원이 가능한 크로스플�
 
 - [ ] 텍스트 파일(.txt) 열기 및 읽기
 - [ ] EPUB 파일(.epub) 열기 및 읽기
+- [ ] 압축 파일(.zip 등) 내 .txt/.epub 열기 및 읽기
 - [ ] 기기 내 파일 탐색 및 선택 (파일 피커)
-- [ ] 읽기 진행률 저장 및 이어읽기
+- [ ] 읽기 위치 저장 및 이어읽기
+  - 단일 파일: 파일 내 위치
+  - 압축 파일: (압축 내 파일 경로, 해당 파일 내 위치) 쌍으로 저장
+- [ ] 최근 읽은 파일 목록 (Recent) - 선택 시 마지막 읽기 위치에서 이어읽기
 - [ ] 기본 읽기 설정 (폰트 크기, 배경색, 밝기)
 - [ ] 서재 (라이브러리) - 추가한 책 목록 관리
 - [ ] Android 지원 (1차 타겟)
@@ -59,16 +63,20 @@ Android를 주 타겟으로 하되, 향후 iOS 지원이 가능한 크로스플�
 
 | ID | Requirement | Priority | Status |
 |----|-------------|----------|--------|
-| FR-01 | 기기에서 .txt, .epub 파일을 선택할 수 있다 | High | Pending |
+| FR-01 | 기기에서 .txt, .epub, .zip 파일을 선택할 수 있다 | High | Pending |
 | FR-02 | .txt 파일을 열어 내용을 화면에 표시한다 | High | Pending |
 | FR-03 | .epub 파일을 파싱하여 챕터별로 읽을 수 있다 | High | Pending |
-| FR-04 | 서재에서 추가한 책 목록을 확인할 수 있다 | High | Pending |
-| FR-05 | 읽기 위치를 자동 저장하고 이어읽기 할 수 있다 | High | Pending |
-| FR-06 | 폰트 크기를 조절할 수 있다 | Medium | Pending |
-| FR-07 | 배경 테마를 변경할 수 있다 (밝은/어두운/세피아) | Medium | Pending |
-| FR-08 | 목차(TOC)를 표시하고 챕터 이동이 가능하다 | Medium | Pending |
-| FR-09 | 페이지 넘김 제스처 (스와이프/탭) 지원 | Medium | Pending |
-| FR-10 | 검색 기능 (텍스트 내 키워드 검색) | Low | Pending |
+| FR-04 | .zip 등 압축 파일 내의 .txt/.epub 파일 목록을 탐색하고 열 수 있다 | High | Pending |
+| FR-05 | 서재에서 추가한 책 목록을 확인할 수 있다 | High | Pending |
+| FR-06 | 읽기 위치를 자동 저장하고 이어읽기 할 수 있다 | High | Pending |
+| FR-07 | 압축 파일의 읽기 위치를 (내부 파일 경로, 파일 내 위치) 쌍으로 저장하고 복원한다 | High | Pending |
+| FR-08 | 최근 읽은 파일 목록을 표시한다 | High | Pending |
+| FR-09 | Recent 목록에서 파일 선택 시 마지막으로 읽던 위치에서 이어읽기 한다 | High | Pending |
+| FR-10 | 폰트 크기를 조절할 수 있다 | Medium | Pending |
+| FR-11 | 배경 테마를 변경할 수 있다 (밝은/어두운/세피아) | Medium | Pending |
+| FR-12 | 목차(TOC)를 표시하고 챕터 이동이 가능하다 | Medium | Pending |
+| FR-13 | 페이지 넘김 제스처 (스와이프/탭) 지원 | Medium | Pending |
+| FR-14 | 검색 기능 (텍스트 내 키워드 검색) | Low | Pending |
 
 ### 3.2 Non-Functional Requirements
 
@@ -88,8 +96,10 @@ Android를 주 타겟으로 하되, 향후 iOS 지원이 가능한 크로스플�
 
 - [ ] .txt 파일 열기 및 읽기 동작
 - [ ] .epub 파일 열기 및 읽기 동작
+- [ ] .zip 압축 파일 내 .txt/.epub 탐색 및 읽기 동작
+- [ ] 읽기 위치 저장/복원 동작 (단일 파일 및 압축 파일 모두)
+- [ ] 최근 읽은 파일 목록 표시 및 이어읽기 동작
 - [ ] 서재에 책 추가/삭제 동작
-- [ ] 읽기 위치 저장/복원 동작
 - [ ] 읽기 설정 (폰트 크기, 테마) 동작
 - [ ] Android 실기기에서 정상 구동
 
@@ -107,6 +117,7 @@ Android를 주 타겟으로 하되, 향후 iOS 지원이 가능한 크로스플�
 |------|--------|------------|------------|
 | EPUB 렌더링 라이브러리 성숙도 부족 | High | Medium | vocsy_epub_viewer, flutter_html + webview_flutter 복수 검토 |
 | 대용량 파일(수백 MB) 메모리 이슈 | High | Medium | Dart Isolate 기반 청크 로딩, ListView.builder 가상 스크롤 적용 |
+| 대용량 압축 파일 해제 시 메모리/시간 이슈 | High | Medium | 압축 파일 전체 해제 없이 스트리밍 방식으로 개별 파일 접근 (archive 패키지 활용) |
 | 파일 접근 권한 이슈 (Android 13+) | High | High | file_picker 패키지 사용으로 Scoped Storage 준수 |
 | WebView 기반 EPUB 렌더링 성능 | Medium | Low | webview_flutter 최적화, 필요 시 네이티브 렌더러 전환 |
 | 눈동자 추적 네이티브 연동 복잡도 | High | Medium | Platform Channel + ML Kit(Android) / ARKit(iOS) 단계적 구현 |
@@ -229,3 +240,4 @@ Folder Structure Preview:
 |---------|------|---------|--------|
 | 0.1 | 2026-02-13 | Initial draft | kimhc |
 | 0.2 | 2026-02-23 | Framework 변경: Expo → Flutter (대용량 파일 처리, 눈동자 추적 대응) | kimhc |
+| 0.3 | 2026-02-23 | 압축 파일 지원 및 Recent 목록 기능 추가 | kimhc |
