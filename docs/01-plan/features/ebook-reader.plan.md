@@ -3,9 +3,9 @@
 > **Summary**: Android(+iOS) 크로스플랫폼 eBook/텍스트 파일 리더 앱
 >
 > **Project**: kreader
-> **Version**: 0.1.0
+> **Version**: 0.2.0
 > **Author**: kimhc
-> **Date**: 2026-02-13
+> **Date**: 2026-02-23
 > **Status**: Draft
 
 ---
@@ -95,8 +95,8 @@ Android를 주 타겟으로 하되, 향후 iOS 지원이 가능한 크로스플�
 
 ### 4.2 Quality Criteria
 
-- [ ] TypeScript strict mode 적용
-- [ ] 주요 화면 컴포넌트 렌더링 테스트
+- [ ] Dart strict mode 적용 (analysis_options.yaml)
+- [ ] 주요 화면 위젯 렌더링 테스트
 - [ ] 빌드 성공 (Android APK/AAB)
 
 ---
@@ -105,11 +105,12 @@ Android를 주 타겟으로 하되, 향후 iOS 지원이 가능한 크로스플�
 
 | Risk | Impact | Likelihood | Mitigation |
 |------|--------|------------|------------|
-| EPUB 렌더링 라이브러리 호환성 문제 | High | Medium | 복수 라이브러리 검토 (epubjs-react-native, react-native-readium) |
-| 대용량 파일 메모리 이슈 | Medium | Medium | 청크 단위 로딩, 가상 스크롤 적용 |
-| 파일 접근 권한 이슈 (Android 13+) | High | High | expo-document-picker 사용으로 Scoped Storage 준수 |
-| WebView 기반 EPUB 렌더링 성능 | Medium | Low | React Native New Architecture 활용, 최적화 |
-| iOS 확장 시 네이티브 모듈 호환성 | Medium | Low | Expo Managed Workflow 유지, 필요 시 Config Plugin 활용 |
+| EPUB 렌더링 라이브러리 성숙도 부족 | High | Medium | vocsy_epub_viewer, flutter_html + webview_flutter 복수 검토 |
+| 대용량 파일(수백 MB) 메모리 이슈 | High | Medium | Dart Isolate 기반 청크 로딩, ListView.builder 가상 스크롤 적용 |
+| 파일 접근 권한 이슈 (Android 13+) | High | High | file_picker 패키지 사용으로 Scoped Storage 준수 |
+| WebView 기반 EPUB 렌더링 성능 | Medium | Low | webview_flutter 최적화, 필요 시 네이티브 렌더러 전환 |
+| 눈동자 추적 네이티브 연동 복잡도 | High | Medium | Platform Channel + ML Kit(Android) / ARKit(iOS) 단계적 구현 |
+| iOS 확장 시 Platform Channel 호환성 | Medium | Low | 플랫폼별 인터페이스 추상화, 단계적 구현 |
 
 ---
 
@@ -129,17 +130,18 @@ Android를 주 타겟으로 하되, 향후 iOS 지원이 가능한 크로스플�
 
 | Decision | Options | Selected | Rationale |
 |----------|---------|----------|-----------|
-| Framework | React Native CLI / Expo | **Expo (SDK 52+)** | 빠른 개발, EAS Build, iOS 확장 용이 |
-| Navigation | React Navigation / Expo Router | **Expo Router** | 파일 기반 라우팅, Expo 기본 통합 |
-| State Management | Context / Zustand / Redux | **Zustand** | 가볍고 간단, 보일러플레이트 최소 |
-| EPUB Rendering | epubjs-react-native / react-native-readium | **@epubjs-react-native/core** | Expo 호환, WebView 기반 안정적 |
-| TXT Rendering | 커스텀 뷰 / WebView | **커스텀 네이티브 Text 컴포넌트** | 성능 우수, 스타일링 자유도 |
-| File Access | expo-file-system / react-native-fs | **expo-file-system** | Expo 공식, Managed Workflow 호환 |
-| File Picker | expo-document-picker / react-native-document-picker | **expo-document-picker** | Expo 공식, Scoped Storage 준수 |
-| Local Storage | AsyncStorage / MMKV / SQLite | **expo-sqlite** | 서재 메타데이터, 읽기 위치 등 구조화 데이터 관리 |
-| Styling | StyleSheet / NativeWind / Tamagui | **NativeWind (Tailwind)** | 빠른 스타일링, 웹 확장 가능 |
-| Testing | Jest / Detox | **Jest + React Native Testing Library** | 단위/컴포넌트 테스트 |
-| Language | JavaScript / TypeScript | **TypeScript** | 타입 안전성 |
+| Framework | React Native CLI / Expo / Flutter | **Flutter (stable)** | Dart Isolate로 대용량 처리, 눈동자 추적 등 네이티브 확장 용이 |
+| Navigation | GoRouter / Navigator 2.0 | **GoRouter** | 선언형 라우팅, 딥링크 지원, Flutter 공식 권장 |
+| State Management | Provider / Riverpod / Bloc | **Riverpod** | 타입 안전, 비동기 처리 우수, 테스트 용이 |
+| EPUB Rendering | vocsy_epub_viewer / flutter_html | **vocsy_epub_viewer** | WebView 기반 EPUB 렌더링, 검증된 패키지 |
+| TXT Rendering | Text Widget / CustomPainter | **Text Widget + ListView.builder** | 가상 스크롤로 대용량 파일 대응 |
+| File Access | path_provider + dart:io | **path_provider + dart:io** | Flutter 공식, Isolate에서 직접 파일 I/O 가능 |
+| File Picker | file_picker | **file_picker** | Scoped Storage 준수, Android/iOS 통합 지원 |
+| Local Storage | sqflite / drift / Hive | **drift (sqflite 기반)** | 타입 안전 ORM, 서재 메타데이터 및 읽기 위치 관리 |
+| Styling | ThemeData / flex_color_scheme | **ThemeData + flex_color_scheme** | Material 3 기반, 다크/라이트/세피아 테마 관리 |
+| Testing | flutter_test / integration_test | **flutter_test + integration_test** | 위젯 테스트 및 통합 테스트 |
+| Language | Dart | **Dart** | Flutter 기본, Isolate 멀티스레딩, 강타입 |
+| Native Extension | Platform Channel | **Platform Channel** | 눈동자 추적 (ML Kit / ARKit) 연동 인터페이스 |
 
 ### 6.3 Clean Architecture Approach
 
@@ -149,38 +151,36 @@ Selected Level: Dynamic
 Folder Structure Preview:
 ┌─────────────────────────────────────────────────────┐
 │  kreader/                                           │
-│  ├── app/                    # Expo Router pages    │
-│  │   ├── (tabs)/             # 탭 네비게이션        │
-│  │   │   ├── index.tsx       # 서재 (홈)            │
-│  │   │   └── settings.tsx    # 설정                 │
-│  │   ├── reader/                                    │
-│  │   │   └── [id].tsx        # 리더 화면            │
-│  │   └── _layout.tsx         # 루트 레이아웃        │
-│  ├── src/                                           │
-│  │   ├── components/         # 공통 UI 컴포넌트     │
-│  │   │   ├── BookCard.tsx                           │
-│  │   │   ├── ReaderView.tsx                         │
+│  ├── lib/                                           │
+│  │   ├── main.dart            # 앱 진입점           │
+│  │   ├── app/                                       │
+│  │   │   └── router.dart      # GoRouter 설정       │
+│  │   ├── widgets/             # 공통 UI 위젯        │
+│  │   │   ├── book_card.dart                         │
+│  │   │   ├── reader_view.dart                       │
 │  │   │   └── ...                                    │
-│  │   ├── features/           # 기능별 모듈          │
-│  │   │   ├── library/        # 서재 기능            │
-│  │   │   ├── reader/         # 리더 기능            │
-│  │   │   │   ├── TxtReader.tsx                      │
-│  │   │   │   ├── EpubReader.tsx                     │
-│  │   │   │   └── hooks/                             │
-│  │   │   └── settings/       # 설정 기능            │
-│  │   ├── services/           # 비즈니스 로직        │
-│  │   │   ├── fileService.ts  # 파일 I/O             │
-│  │   │   ├── bookParser.ts   # 파일 파싱            │
-│  │   │   └── storageService.ts # 로컬 DB            │
-│  │   ├── stores/             # Zustand stores       │
-│  │   │   ├── useLibraryStore.ts                     │
-│  │   │   └── useReaderStore.ts                      │
-│  │   └── types/              # TypeScript 타입      │
-│  │       └── book.ts                                │
-│  ├── assets/                 # 정적 자원            │
-│  ├── app.json                # Expo 설정            │
-│  ├── package.json                                   │
-│  └── tsconfig.json                                  │
+│  │   ├── features/            # 기능별 모듈         │
+│  │   │   ├── library/         # 서재 기능           │
+│  │   │   │   ├── library_screen.dart                │
+│  │   │   │   └── library_provider.dart              │
+│  │   │   ├── reader/          # 리더 기능           │
+│  │   │   │   ├── txt_reader.dart                    │
+│  │   │   │   ├── epub_reader.dart                   │
+│  │   │   │   └── reader_provider.dart               │
+│  │   │   └── settings/        # 설정 기능           │
+│  │   │       ├── settings_screen.dart               │
+│  │   │       └── settings_provider.dart             │
+│  │   ├── services/            # 비즈니스 로직       │
+│  │   │   ├── file_service.dart   # 파일 I/O         │
+│  │   │   ├── book_parser.dart    # 파일 파싱        │
+│  │   │   └── storage_service.dart # 로컬 DB         │
+│  │   └── models/              # Dart 데이터 모델    │
+│  │       └── book.dart                              │
+│  ├── android/                 # Android 네이티브    │
+│  ├── ios/                     # iOS 네이티브        │
+│  ├── assets/                  # 정적 자원           │
+│  ├── pubspec.yaml             # Flutter 의존성      │
+│  └── analysis_options.yaml   # Dart lint 설정      │
 └─────────────────────────────────────────────────────┘
 ```
 
@@ -191,20 +191,19 @@ Folder Structure Preview:
 ### 7.1 Existing Project Conventions
 
 - [ ] `CLAUDE.md` has coding conventions section
-- [ ] ESLint configuration
-- [ ] Prettier configuration
-- [ ] TypeScript configuration (`tsconfig.json`)
+- [ ] `analysis_options.yaml` (Dart lint 규칙)
+- [ ] `pubspec.yaml` (의존성 및 메타데이터)
 
-> 신규 프로젝트이므로 Expo 초기화 시 기본 설정 생성 예정.
+> 신규 프로젝트이므로 `flutter create` 시 기본 설정 생성 예정.
 
 ### 7.2 Conventions to Define/Verify
 
 | Category | Current State | To Define | Priority |
 |----------|---------------|-----------|:--------:|
-| **Naming** | missing | PascalCase (컴포넌트), camelCase (함수/변수) | High |
+| **Naming** | missing | PascalCase (클래스/위젯), snake_case (파일/변수/함수) | High |
 | **Folder structure** | missing | Feature-based 모듈 구조 (위 6.3 참조) | High |
-| **Import order** | missing | React > 외부 라이브러리 > 내부 모듈 > 타입 | Medium |
-| **Error handling** | missing | try-catch + 사용자 친화적 에러 메시지 | Medium |
+| **Import order** | missing | dart: > package: > 내부 모듈 순 | Medium |
+| **Error handling** | missing | try-catch + 사용자 친화적 에러 메시지, Isolate 예외 처리 | Medium |
 
 ### 7.3 Environment Variables Needed
 
@@ -219,7 +218,7 @@ Folder Structure Preview:
 ## 8. Next Steps
 
 1. [ ] Design 문서 작성 (`/pdca design ebook-reader`)
-2. [ ] Expo 프로젝트 초기화
+2. [ ] Flutter 프로젝트 초기화 (`flutter create kreader`)
 3. [ ] 핵심 기능 구현 시작
 
 ---
@@ -229,3 +228,4 @@ Folder Structure Preview:
 | Version | Date | Changes | Author |
 |---------|------|---------|--------|
 | 0.1 | 2026-02-13 | Initial draft | kimhc |
+| 0.2 | 2026-02-23 | Framework 변경: Expo → Flutter (대용량 파일 처리, 눈동자 추적 대응) | kimhc |
