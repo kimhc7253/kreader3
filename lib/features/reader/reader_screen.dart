@@ -14,6 +14,7 @@ import 'package:flutter_charset_detector/flutter_charset_detector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kreader/features/library/library_provider.dart';
 import 'package:light_sensor/light_sensor.dart';
+import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 import 'package:kreader/features/recent/recent_screen.dart';
 import 'package:kreader/features/settings/settings_provider.dart';
@@ -54,7 +55,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
   // TXT
   List<String>? _txtLines;
-  final ScrollController _scrollController = ScrollController();
+  final ItemScrollController _itemScrollController = ItemScrollController();
+  final ItemPositionsListener _itemPositionsListener =
+      ItemPositionsListener.create();
+  int _firstVisibleLine = 0;
   late double _fontSize;
   Timer? _saveDebounceTimer;
 
@@ -141,20 +145,29 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     }
   }
 
+  void _onItemPositionsChanged() {
+    final positions = _itemPositionsListener.itemPositions.value;
+    if (positions.isEmpty) return;
+    final first = positions.map((p) => p.index).reduce(min);
+    if (first != _firstVisibleLine) {
+      _firstVisibleLine = first;
+      _debounceSaveTxt();
+    }
+  }
+
   Future<void> _loadTxtFromBytes(Uint8List bytes, ReadingPosition? pos) async {
     final result = await CharsetDetector.autoDecode(bytes);
-    setState(() => _txtLines = result.string.split('\n'));
+    final lines = result.string.split('\n');
+    setState(() => _txtLines = lines);
 
     if (pos != null && pos.progressPercent > 0) {
+      final restoreIndex =
+          (pos.progressPercent * (lines.length - 1)).round().clamp(0, lines.length - 1);
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_scrollController.hasClients) {
-          _scrollController.jumpTo(
-            pos.progressPercent * _scrollController.position.maxScrollExtent,
-          );
-        }
+        if (restoreIndex > 0) _itemScrollController.jumpTo(index: restoreIndex);
       });
     }
-    _scrollController.addListener(_debounceSaveTxt);
+    _itemPositionsListener.itemPositions.addListener(_onItemPositionsChanged);
   }
 
   Future<void> _loadEpub(String path, ReadingPosition? pos) async {
@@ -193,14 +206,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   }
 
   Future<void> _saveTxtPosition() async {
-    if (_book == null || !_scrollController.hasClients) return;
-    final max = _scrollController.position.maxScrollExtent;
-    if (max == 0) return;
-    final progress = _scrollController.offset / max;
+    if (_book == null || _txtLines == null) return;
+    final totalLines = _txtLines!.length;
+    final progress =
+        totalLines > 1 ? (_firstVisibleLine / (totalLines - 1)).clamp(0.0, 1.0) : 0.0;
     await ref.read(storageServiceProvider).savePosition(ReadingPosition(
           bookId: _book!.id,
           entryPath: widget.entryPath,
-          byteOffset: (_scrollController.offset * 100).toInt(),
+          byteOffset: _firstVisibleLine,
           progressPercent: progress,
           savedAt: DateTime.now(),
         ));
@@ -226,7 +239,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     _brightnessIndicatorTimer?.cancel();
     _luxSub?.cancel();
     _luxDebounceTimer?.cancel();
-    _scrollController.dispose();
+    _itemPositionsListener.itemPositions.removeListener(_onItemPositionsChanged);
     _epubController?.dispose();
     ScreenBrightness().resetScreenBrightness();
     super.dispose();
@@ -314,13 +327,16 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   }
 
   void _scrollPage({required bool forward}) {
-    if (!_scrollController.hasClients) return;
-    final pageHeight = MediaQuery.of(context).size.height;
+    if (_txtLines == null) return;
+    final screenHeight = MediaQuery.of(context).size.height;
+    final avgItemHeight = _fontSize * 1.7 + 4;
+    final itemsPerPage = (screenHeight / avgItemHeight).floor().clamp(1, 200);
+    final totalLines = _txtLines!.length;
     final target = forward
-        ? _scrollController.offset + pageHeight
-        : _scrollController.offset - pageHeight;
-    _scrollController.animateTo(
-      target.clamp(0.0, _scrollController.position.maxScrollExtent),
+        ? (_firstVisibleLine + itemsPerPage).clamp(0, totalLines - 1)
+        : (_firstVisibleLine - itemsPerPage).clamp(0, totalLines - 1);
+    _itemScrollController.scrollTo(
+      index: target,
       duration: const Duration(milliseconds: 300),
       curve: Curves.easeInOut,
     );
@@ -348,8 +364,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
   Widget _buildTxtReader() {
     final lines = _txtLines!;
-    return ListView.builder(
-      controller: _scrollController,
+    return ScrollablePositionedList.builder(
+      itemScrollController: _itemScrollController,
+      itemPositionsListener: _itemPositionsListener,
       padding: const EdgeInsets.fromLTRB(20, 80, 20, 80),
       itemCount: lines.length,
       itemBuilder: (context, i) {
@@ -468,9 +485,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   // ── 페이지 이동 헬퍼 ───────────────────────────────
 
   double _currentProgress() {
-    if (_txtLines != null && _scrollController.hasClients) {
-      final max = _scrollController.position.maxScrollExtent;
-      return max > 0 ? (_scrollController.offset / max).clamp(0.0, 1.0) : 0.0;
+    if (_txtLines != null) {
+      final totalLines = _txtLines!.length;
+      return totalLines > 1
+          ? (_firstVisibleLine / (totalLines - 1)).clamp(0.0, 1.0)
+          : 0.0;
     }
     if (_epubController != null) {
       final toc = _epubController!.tableOfContentsListenable.value;
@@ -483,12 +502,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   }
 
   int _getTotalItems() {
-    if (_txtLines != null && _scrollController.hasClients) {
-      final maxExtent = _scrollController.position.maxScrollExtent;
-      if (maxExtent <= 0) return 1;
-      final screenHeight = MediaQuery.of(context).size.height;
-      return (maxExtent / screenHeight).ceil() + 1;
-    }
+    if (_txtLines != null) return _txtLines!.length;
     if (_epubController != null) {
       final count = _epubController!.tableOfContentsListenable.value.length;
       return count > 0 ? count : 1;
@@ -502,10 +516,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   }
 
   void _navigateTo(double progress) {
-    if (_txtLines != null && _scrollController.hasClients) {
-      final maxExtent = _scrollController.position.maxScrollExtent;
-      _scrollController.animateTo(
-        (progress * maxExtent).clamp(0.0, maxExtent),
+    if (_txtLines != null) {
+      final totalLines = _txtLines!.length;
+      final lineIndex =
+          (progress * (totalLines - 1)).round().clamp(0, totalLines - 1);
+      _itemScrollController.scrollTo(
+        index: lineIndex,
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeInOut,
       );
@@ -604,7 +620,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     final isEpub = _epubController != null;
     var sliderValue = _currentProgress();
     final totalItems = _getTotalItems();
-    final label = isEpub ? '챕터' : '페이지';
+    final label = isEpub ? '챕터' : '행';
 
     final percentCtrl = TextEditingController(
       text: (sliderValue * 100).toStringAsFixed(2),
@@ -747,29 +763,20 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   Widget _buildBottomBar() {
     Widget bar;
     if (_txtLines != null) {
-      bar = AnimatedBuilder(
-        animation: _scrollController,
-        builder: (context, _) {
-          final hasClients = _scrollController.hasClients;
-          final maxExtent =
-              hasClients ? _scrollController.position.maxScrollExtent : 0.0;
-          final offset = hasClients ? _scrollController.offset : 0.0;
-          final progress = maxExtent > 0
-              ? (offset / maxExtent).clamp(0.0, 1.0)
+      final totalLines = _txtLines!.length;
+      bar = ValueListenableBuilder<Iterable<ItemPosition>>(
+        valueListenable: _itemPositionsListener.itemPositions,
+        builder: (context, positions, _) {
+          final firstLine = positions.isEmpty
+              ? _firstVisibleLine
+              : positions.map((p) => p.index).reduce(min);
+          final progress = totalLines > 1
+              ? (firstLine / (totalLines - 1)).clamp(0.0, 1.0)
               : 0.0;
-
-          String pageInfo = '';
-          if (hasClients && maxExtent > 0) {
-            final screenHeight = MediaQuery.of(context).size.height;
-            final currentPage = (offset / screenHeight).floor() + 1;
-            final totalPages = (maxExtent / screenHeight).ceil() + 1;
-            pageInfo = '$currentPage/$totalPages페이지';
-          }
-
           return _ReaderStatusBar(
             progress: progress,
             label: '${(progress * 100).toStringAsFixed(2)}%',
-            chapterInfo: pageInfo,
+            chapterInfo: '${firstLine + 1}/$totalLines행',
           );
         },
       );
