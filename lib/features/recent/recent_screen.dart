@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:kreader/features/library/library_provider.dart';
 import 'package:kreader/models/book.dart';
 import 'package:kreader/models/recent_entry.dart';
+import 'package:kreader/services/zip_name_decoder.dart';
 
 final recentProvider = FutureProvider<List<RecentEntry>>((ref) {
   return ref.watch(storageServiceProvider).getRecent();
@@ -42,12 +43,13 @@ class _RecentItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return FutureBuilder<Book?>(
-      future: ref.read(storageServiceProvider).getBookById(entry.bookId),
+    return FutureBuilder<(Book?, String?)>(
+      future: _loadData(ref),
       builder: (context, snapshot) {
-        final book = snapshot.data;
-        final title = entry.entryPath != null
-            ? '${book?.title ?? ''} / ${entry.entryPath!.split('/').last}'
+        final book = snapshot.data?.$1;
+        final decodedEntryName = snapshot.data?.$2;
+        final title = decodedEntryName != null
+            ? '${book?.title ?? ''} / $decodedEntryName'
             : book?.title ?? '';
         final progress =
             (entry.lastPosition.progressPercent * 100).toStringAsFixed(0);
@@ -68,6 +70,14 @@ class _RecentItem extends ConsumerWidget {
         );
       },
     );
+  }
+
+  Future<(Book?, String?)> _loadData(WidgetRef ref) async {
+    final book =
+        await ref.read(storageServiceProvider).getBookById(entry.bookId);
+    if (entry.entryPath == null) return (book, null);
+    final decoded = await decodeZipEntryName(entry.entryPath!.split('/').last);
+    return (book, decoded);
   }
 
   void _resume(BuildContext context) {
