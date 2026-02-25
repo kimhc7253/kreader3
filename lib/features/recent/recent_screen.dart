@@ -43,10 +43,7 @@ class _RecentItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return FutureBuilder<Book?>(
-      future: ref
-          .read(storageServiceProvider)
-          .getBooks()
-          .then((list) => list.where((b) => b.id == entry.bookId).firstOrNull),
+      future: ref.read(storageServiceProvider).getBookById(entry.bookId),
       builder: (context, snapshot) {
         final book = snapshot.data;
         final title = entry.entryPath != null

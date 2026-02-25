@@ -1,14 +1,153 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kreader/features/settings/settings_provider.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settingsAsync = ref.watch(settingsProvider);
+
     return Scaffold(
       appBar: AppBar(title: const Text('설정')),
-      body: const Center(
-        child: Text('설정 화면 (준비 중)', style: TextStyle(color: Colors.grey)),
+      body: settingsAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Text('오류: $e')),
+        data: (settings) => ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            const _SectionHeader(title: '읽기 테마'),
+            _ThemeTile(current: settings.theme),
+            const SizedBox(height: 24),
+            const _SectionHeader(title: '글자 크기'),
+            _FontSizeTile(current: settings.fontSize),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({required this.title});
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        title,
+        style: Theme.of(context)
+            .textTheme
+            .titleSmall
+            ?.copyWith(color: Theme.of(context).colorScheme.primary),
+      ),
+    );
+  }
+}
+
+class _ThemeTile extends ConsumerWidget {
+  const _ThemeTile({required this.current});
+  final AppTheme current;
+
+  static const _labels = {
+    AppTheme.light: '라이트',
+    AppTheme.dark: '다크',
+    AppTheme.sepia: '세피아',
+  };
+
+  static const _icons = {
+    AppTheme.light: Icons.light_mode,
+    AppTheme.dark: Icons.dark_mode,
+    AppTheme.sepia: Icons.auto_stories,
+  };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Row(
+      children: AppTheme.values.map((theme) {
+        final selected = theme == current;
+        return Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: GestureDetector(
+              onTap: () =>
+                  ref.read(settingsProvider.notifier).setTheme(theme),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? Theme.of(context).colorScheme.primaryContainer
+                      : Theme.of(context).colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(12),
+                  border: selected
+                      ? Border.all(
+                          color: Theme.of(context).colorScheme.primary,
+                          width: 2)
+                      : null,
+                ),
+                child: Column(
+                  children: [
+                    Icon(_icons[theme],
+                        color: selected
+                            ? Theme.of(context).colorScheme.primary
+                            : null),
+                    const SizedBox(height: 4),
+                    Text(
+                      _labels[theme]!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: selected
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+}
+
+class _FontSizeTile extends ConsumerWidget {
+  const _FontSizeTile({required this.current});
+  final double current;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('가나다', style: TextStyle(fontSize: 12)),
+                Text('${current.round()}pt',
+                    style: Theme.of(context).textTheme.bodySmall),
+                Text('가나다', style: TextStyle(fontSize: current.clamp(12, 32))),
+              ],
+            ),
+            Slider(
+              value: current,
+              min: 12,
+              max: 32,
+              divisions: 10,
+              label: '${current.round()}pt',
+              onChanged: (v) =>
+                  ref.read(settingsProvider.notifier).setFontSize(v),
+            ),
+          ],
+        ),
       ),
     );
   }

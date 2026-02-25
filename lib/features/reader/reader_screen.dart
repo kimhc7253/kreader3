@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_charset_detector/flutter_charset_detector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kreader/features/library/library_provider.dart';
+import 'package:kreader/features/settings/settings_provider.dart';
 import 'package:kreader/models/book.dart';
 import 'package:kreader/models/reading_position.dart';
 
@@ -44,7 +45,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   // TXT
   List<String>? _txtLines;
   final ScrollController _scrollController = ScrollController();
-  double _fontSize = 16;
+  late double _fontSize;
   Timer? _saveDebounceTimer;
 
   // EPUB
@@ -54,6 +55,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   @override
   void initState() {
     super.initState();
+    // 설정에서 fontSize 초기화 (로드 전이면 기본값 사용)
+    final settings = ref.read(settingsProvider).valueOrNull;
+    _fontSize = settings?.fontSize ?? 16.0;
     _loadBook();
   }
 
@@ -282,6 +286,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                 onChanged: (v) {
                   setModalState(() {});
                   setState(() => _fontSize = v);
+                  ref.read(settingsProvider.notifier).setFontSize(v);
                 },
               ),
             ],
