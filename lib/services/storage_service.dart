@@ -5,6 +5,7 @@ import 'package:kreader/models/recent_entry.dart';
 abstract class StorageService {
   // 서재
   Future<List<Book>> getBooks();
+  Future<Book?> getBookById(String id);
   Future<void> addBook(Book book);
   Future<void> deleteBook(String bookId);
 

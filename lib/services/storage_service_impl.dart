@@ -23,6 +23,14 @@ class StorageServiceImpl implements StorageService {
   }
 
   @override
+  Future<model.Book?> getBookById(String id) async {
+    final row = await (_db.select(_db.books)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (row == null) return null;
+    return _rowToBook(row);
+  }
+
+  @override
   Future<void> addBook(model.Book book) async {
     await _db.into(_db.books).insertOnConflictUpdate(BooksCompanion(
           id: Value(book.id),

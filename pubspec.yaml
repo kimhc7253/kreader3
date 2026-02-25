@@ -53,6 +53,10 @@ dev_dependencies:
   riverpod_generator: ^2.6.1
   build_runner: ^2.4.13
 
+dependency_overrides:
+  epubx:
+    path: packages/epubx
+
 flutter:
   uses-material-design: true
 

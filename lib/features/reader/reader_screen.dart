@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:archive/archive_io.dart';
 import 'package:epub_view/epub_view.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -10,9 +11,19 @@ import 'package:kreader/features/library/library_provider.dart';
 import 'package:kreader/models/book.dart';
 import 'package:kreader/models/reading_position.dart';
 
-// 백그라운드 isolate에서 bytes 읽기
+// 백그라운드 isolate: 일반 파일 읽기
 Future<Uint8List> _readFileBytes(String path) async {
   return File(path).readAsBytes();
+}
+
+// 백그라운드 isolate: ZIP에서 엔트리 추출
+typedef _ZipArgs = ({String zipPath, String entryName});
+
+Future<Uint8List> _readZipEntry(_ZipArgs args) async {
+  final zipBytes = await File(args.zipPath).readAsBytes();
+  final archive = ZipDecoder().decodeBytes(zipBytes);
+  final entry = archive.files.firstWhere((f) => f.name == args.entryName);
+  return Uint8List.fromList(entry.content as List<int>);
 }
 
 class ReaderScreen extends ConsumerStatefulWidget {
@@ -38,6 +49,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
   // EPUB
   EpubController? _epubController;
+  Timer? _epubSaveDebounceTimer;
 
   @override
   void initState() {
@@ -48,29 +60,38 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   Future<void> _loadBook() async {
     try {
       final storage = ref.read(storageServiceProvider);
-      final books = await storage.getBooks();
-      final book = books.firstWhere((b) => b.id == widget.bookId);
+      // getBooks()는 inLibrary=true만 반환 → 최근이력에서 열 때 soft-delete된 책도 포함
+      final book = await storage.getBookById(widget.bookId);
+      if (book == null) throw Exception('책을 찾을 수 없습니다.');
       setState(() => _book = book);
 
       final pos = await storage.getPosition(widget.bookId);
       await storage.recordOpen(widget.bookId, entryPath: widget.entryPath);
 
-      final filePath = widget.entryPath ?? book.filePath;
-
-      if (book.fileType == FileType.txt ||
-          (book.fileType == FileType.zip && filePath.endsWith('.txt'))) {
-        await _loadTxt(filePath, pos);
+      if (book.fileType == FileType.zip && widget.entryPath != null) {
+        // ZIP 내 파일 → 백그라운드에서 bytes 추출 후 처리
+        final entryName = widget.entryPath!;
+        final bytes = await compute(
+          _readZipEntry,
+          (zipPath: book.filePath, entryName: entryName),
+        );
+        if (entryName.endsWith('.epub')) {
+          await _loadEpubFromBytes(bytes, pos);
+        } else {
+          await _loadTxtFromBytes(bytes, pos);
+        }
+      } else if (book.fileType == FileType.txt) {
+        final bytes = await compute(_readFileBytes, book.filePath);
+        await _loadTxtFromBytes(bytes, pos);
       } else {
-        await _loadEpub(filePath, pos);
+        await _loadEpub(book.filePath, pos);
       }
     } catch (e) {
       if (mounted) setState(() => _loadError = e.toString());
     }
   }
 
-  Future<void> _loadTxt(String path, ReadingPosition? pos) async {
-    final bytes = await compute(_readFileBytes, path);
-    // Mozilla 기반 인코딩 분석 — 감지 + 디코딩 한 번에
+  Future<void> _loadTxtFromBytes(Uint8List bytes, ReadingPosition? pos) async {
     final result = await CharsetDetector.autoDecode(bytes);
     setState(() => _txtLines = result.string.split('\n'));
 
@@ -83,20 +104,39 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
         }
       });
     }
-
-    // 디바운스: 스크롤 멈춘 뒤 1초 후 저장
-    _scrollController.addListener(_debounceSave);
+    _scrollController.addListener(_debounceSaveTxt);
   }
 
   Future<void> _loadEpub(String path, ReadingPosition? pos) async {
-    _epubController = EpubController(
+    final controller = EpubController(
       document: EpubDocument.openFile(File(path)),
       epubCfi: pos?.cfi,
     );
-    setState(() {});
+    _attachEpubListener(controller);
+    setState(() => _epubController = controller);
   }
 
-  void _debounceSave() {
+  Future<void> _loadEpubFromBytes(
+      Uint8List bytes, ReadingPosition? pos) async {
+    final controller = EpubController(
+      document: EpubDocument.openData(bytes),
+      epubCfi: pos?.cfi,
+    );
+    _attachEpubListener(controller);
+    setState(() => _epubController = controller);
+  }
+
+  void _attachEpubListener(EpubController controller) {
+    controller.currentValueListenable.addListener(() {
+      _epubSaveDebounceTimer?.cancel();
+      _epubSaveDebounceTimer =
+          Timer(const Duration(seconds: 1), _saveEpubPosition);
+    });
+  }
+
+  // ── 위치 저장 ──────────────────────────────────────
+
+  void _debounceSaveTxt() {
     _saveDebounceTimer?.cancel();
     _saveDebounceTimer =
         Timer(const Duration(seconds: 1), _saveTxtPosition);
@@ -116,9 +156,23 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
         ));
   }
 
+  Future<void> _saveEpubPosition() async {
+    if (_book == null || _epubController == null) return;
+    final cfi = _epubController!.generateEpubCfi();
+    if (cfi == null) return;
+    await ref.read(storageServiceProvider).savePosition(ReadingPosition(
+          bookId: _book!.id,
+          entryPath: widget.entryPath,
+          cfi: cfi,
+          progressPercent: 0,
+          savedAt: DateTime.now(),
+        ));
+  }
+
   @override
   void dispose() {
     _saveDebounceTimer?.cancel();
+    _epubSaveDebounceTimer?.cancel();
     _scrollController.dispose();
     _epubController?.dispose();
     super.dispose();
@@ -196,10 +250,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
             foregroundColor: Colors.white,
             title: Text(_book!.title, style: const TextStyle(fontSize: 14)),
             actions: [
-              IconButton(
-                icon: const Icon(Icons.text_fields),
-                onPressed: _showFontSizeDialog,
-              ),
+              if (_txtLines != null)
+                IconButton(
+                  icon: const Icon(Icons.text_fields),
+                  onPressed: _showFontSizeDialog,
+                ),
             ],
           ),
         ],
