@@ -1,6 +1,6 @@
-import '../models/book.dart';
-import '../models/reading_position.dart';
-import '../models/recent_entry.dart';
+import 'package:kreader/models/book.dart';
+import 'package:kreader/models/reading_position.dart';
+import 'package:kreader/models/recent_entry.dart';
 
 abstract class StorageService {
   // 서재

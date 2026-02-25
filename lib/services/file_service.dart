@@ -1,17 +1,17 @@
-import '../models/book.dart';
+import 'package:kreader/models/book.dart';
 
 class TextChunk {
-  final int index;
-  final int startOffset;
-  final int endOffset;
-  final String content;
-
   const TextChunk({
     required this.index,
     required this.startOffset,
     required this.endOffset,
     required this.content,
   });
+
+  final int index;
+  final int startOffset;
+  final int endOffset;
+  final String content;
 }
 
 abstract class FileService {

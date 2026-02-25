@@ -1,18 +1,18 @@
-import '../models/book.dart';
-import 'file_service.dart';
+import 'package:kreader/models/book.dart';
+import 'package:kreader/services/file_service.dart';
 
 class ArchiveEntry {
-  final String entryPath;
-  final FileType fileType;
-  final int compressedSize;
-  final int uncompressedSize;
-
   const ArchiveEntry({
     required this.entryPath,
     required this.fileType,
     required this.compressedSize,
     required this.uncompressedSize,
   });
+
+  final String entryPath;
+  final FileType fileType;
+  final int compressedSize;
+  final int uncompressedSize;
 }
 
 abstract class ArchiveService {
