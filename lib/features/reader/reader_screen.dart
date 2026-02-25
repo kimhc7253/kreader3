@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_charset_detector/flutter_charset_detector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kreader/features/library/library_provider.dart';
+import 'package:kreader/features/recent/recent_screen.dart';
 import 'package:kreader/features/settings/settings_provider.dart';
 import 'package:kreader/models/book.dart';
 import 'package:kreader/models/reading_position.dart';
@@ -75,6 +76,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
       final pos = await storage.getPosition(widget.bookId);
       await storage.recordOpen(widget.bookId, entryPath: widget.entryPath);
+      ref.invalidate(recentProvider);
 
       if (book.fileType == FileType.zip && widget.entryPath != null) {
         // ZIP 내 파일 → 백그라운드에서 bytes 추출 후 처리

@@ -98,8 +98,13 @@ class StorageServiceImpl implements StorageService {
     for (final row in rows) {
       final book = bookMap[row.bookId];
       if (book == null) continue; // book 레코드 자체가 없으면 skip
-      final pos = await getPosition(row.bookId);
-      if (pos == null) continue;
+      final pos = await getPosition(row.bookId) ??
+          model.ReadingPosition(
+            bookId: row.bookId,
+            entryPath: row.entryPath,
+            progressPercent: 0,
+            savedAt: row.openedAt,
+          );
       result.add(model.RecentEntry(
         id: row.id,
         bookId: row.bookId,
