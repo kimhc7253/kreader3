@@ -47,9 +47,11 @@ class LibraryScreen extends ConsumerWidget {
   Future<void> _addBook(BuildContext context, WidgetRef ref) async {
     final book = await ref.read(libraryProvider.notifier).pickAndAddBook();
     if (book == null || !context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('"${book.title}" 추가됨')),
-    );
+    if (book.fileType == FileType.zip) {
+      context.push('/archive/${book.id}');
+    } else {
+      context.push('/reader/${book.id}');
+    }
   }
 }
 
