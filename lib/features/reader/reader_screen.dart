@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:archive/archive_io.dart';
 import 'package:epub_view/epub_view.dart';
+// ignore: implementation_imports
+import 'package:epub_view/src/data/models/chapter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_charset_detector/flutter_charset_detector.dart';
@@ -38,6 +40,8 @@ class ReaderScreen extends ConsumerStatefulWidget {
 }
 
 class _ReaderScreenState extends ConsumerState<ReaderScreen> {
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
+
   Book? _book;
   bool _controlsVisible = true;
   String? _loadError;
@@ -202,6 +206,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     }
 
     return Scaffold(
+      key: _scaffoldKey,
+      endDrawer: _epubController != null ? _buildTocDrawer() : null,
       body: GestureDetector(
         onTap: () => setState(() => _controlsVisible = !_controlsVisible),
         child: Stack(
@@ -259,9 +265,76 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                   icon: const Icon(Icons.text_fields),
                   onPressed: _showFontSizeDialog,
                 ),
+              if (_epubController != null)
+                IconButton(
+                  icon: const Icon(Icons.list),
+                  tooltip: '목차',
+                  onPressed: () =>
+                      _scaffoldKey.currentState?.openEndDrawer(),
+                ),
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildTocDrawer() {
+    return Drawer(
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      '목차',
+                      style: TextStyle(
+                          fontSize: 18, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () =>
+                        _scaffoldKey.currentState?.closeEndDrawer(),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: EpubViewTableOfContents(
+                controller: _epubController!,
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                itemBuilder: (context, index, chapter, total) {
+                  final isSub = chapter is EpubViewSubChapter;
+                  return ListTile(
+                    contentPadding: EdgeInsets.only(
+                      left: isSub ? 32 : 16,
+                      right: 16,
+                    ),
+                    title: Text(
+                      chapter.title?.trim() ?? '',
+                      style: TextStyle(
+                        fontSize: isSub ? 13 : 15,
+                        fontWeight:
+                            isSub ? FontWeight.normal : FontWeight.w500,
+                        color: isSub ? Colors.grey.shade700 : null,
+                      ),
+                    ),
+                    onTap: () {
+                      _epubController?.jumpTo(index: chapter.startIndex);
+                      _scaffoldKey.currentState?.closeEndDrawer();
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

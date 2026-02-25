@@ -3,10 +3,18 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart' as fp;
 import 'package:kreader/models/book.dart';
 import 'package:kreader/services/file_service.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 class FileServiceImpl implements FileService {
   @override
   Future<String?> pickFile() async {
+    // Android 11+: 전체 저장소 접근 권한 요청
+    if (Platform.isAndroid) {
+      final status = await Permission.manageExternalStorage.status;
+      if (!status.isGranted) {
+        await Permission.manageExternalStorage.request();
+      }
+    }
     final result = await fp.FilePicker.platform.pickFiles(
       type: fp.FileType.custom,
       allowedExtensions: ['txt', 'epub', 'zip'],
