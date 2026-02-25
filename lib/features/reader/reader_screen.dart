@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:archive/archive_io.dart';
 import 'package:epub_view/epub_view.dart';
@@ -12,6 +13,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_charset_detector/flutter_charset_detector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kreader/features/library/library_provider.dart';
+import 'package:light_sensor/light_sensor.dart';
+import 'package:screen_brightness/screen_brightness.dart';
 import 'package:kreader/features/recent/recent_screen.dart';
 import 'package:kreader/features/settings/settings_provider.dart';
 import 'package:kreader/models/book.dart';
@@ -59,13 +62,40 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   EpubController? _epubController;
   Timer? _epubSaveDebounceTimer;
 
+  // 밝기
+  double _brightness = 0.5;
+  bool _showBrightnessIndicator = false;
+  Timer? _brightnessIndicatorTimer;
+
+  // 자동 밝기
+  bool _autoBrightnessEnabled = false;
+  bool _hasSensor = false;
+  double _brightnessOffset = 0.0;
+  double _autoComputedBrightness = 0.5;
+  StreamSubscription<int>? _luxSub;
+  Timer? _luxDebounceTimer;
+
   @override
   void initState() {
     super.initState();
-    // 설정에서 fontSize 초기화 (로드 전이면 기본값 사용)
+    // 설정에서 fontSize, brightness, autoBrightness 초기화 (로드 전이면 기본값 사용)
     final settings = ref.read(settingsProvider).valueOrNull;
     _fontSize = settings?.fontSize ?? 16.0;
+    _brightness = settings?.brightness ?? 0.5;
+    _autoBrightnessEnabled = settings?.autoBrightness ?? false;
+    _brightnessOffset = settings?.brightnessOffset ?? 0.0;
+    _initAutoBrightness();
     _loadBook();
+  }
+
+  Future<void> _initAutoBrightness() async {
+    _hasSensor = await LightSensor.hasSensor();
+    if (mounted) setState(() {});
+    if (_hasSensor && _autoBrightnessEnabled) {
+      _subscribeLuxStream();
+    } else {
+      ScreenBrightness().setScreenBrightness(_brightness);
+    }
   }
 
   Future<void> _loadBook() async {
@@ -193,8 +223,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   void dispose() {
     _saveDebounceTimer?.cancel();
     _epubSaveDebounceTimer?.cancel();
+    _brightnessIndicatorTimer?.cancel();
+    _luxSub?.cancel();
+    _luxDebounceTimer?.cancel();
     _scrollController.dispose();
     _epubController?.dispose();
+    ScreenBrightness().resetScreenBrightness();
     super.dispose();
   }
 
@@ -245,6 +279,33 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                 left: 0,
                 right: 0,
                 child: _buildBottomBar(),
+              ),
+            // 왼쪽 가장자리: 위아래 드래그로 밝기 조절
+            Positioned(
+              top: 0,
+              bottom: 0,
+              left: 0,
+              width: MediaQuery.of(context).size.width * 0.15,
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onVerticalDragUpdate: (details) {
+                  _adjustBrightness(-details.delta.dy / 300);
+                },
+                onVerticalDragEnd: (_) => _saveBrightness(),
+              ),
+            ),
+            // 밝기 인디케이터
+            if (_showBrightnessIndicator)
+              Positioned(
+                left: 16,
+                top: 0,
+                bottom: 0,
+                child: Center(
+                  child: _BrightnessIndicator(
+                    value: _effectiveBrightness(),
+                    isAuto: _autoBrightnessEnabled,
+                  ),
+                ),
               ),
           ],
         ),
@@ -315,6 +376,16 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
             foregroundColor: Colors.white,
             title: Text(_book!.title, style: const TextStyle(fontSize: 14)),
             actions: [
+              if (_hasSensor)
+                IconButton(
+                  icon: Icon(
+                    _autoBrightnessEnabled
+                        ? Icons.brightness_auto
+                        : Icons.brightness_6,
+                  ),
+                  tooltip: _autoBrightnessEnabled ? '자동 밝기 ON' : '자동 밝기 OFF',
+                  onPressed: _toggleAutoMode,
+                ),
               if (_txtLines != null)
                 IconButton(
                   icon: const Icon(Icons.text_fields),
@@ -445,6 +516,87 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
             (progress * (toc.length - 1)).round().clamp(0, toc.length - 1);
         _epubController!.jumpTo(index: toc[idx].startIndex);
       }
+    }
+  }
+
+  // ── 밝기 조절 ───────────────────────────────────────
+
+  double _effectiveBrightness() {
+    if (_autoBrightnessEnabled) {
+      return (_autoComputedBrightness + _brightnessOffset).clamp(0.0, 1.0);
+    }
+    return _brightness;
+  }
+
+  double _luxToBrightness(int lux) {
+    final logVal = log(lux.clamp(0, 10000) + 1) / log(10001);
+    return logVal.clamp(0.05, 1.0);
+  }
+
+  void _subscribeLuxStream() {
+    _luxSub?.cancel();
+    _luxSub = LightSensor.luxStream().listen(
+      (lux) {
+        final newAuto = _luxToBrightness(lux);
+        if ((newAuto - _autoComputedBrightness).abs() < 0.02) return;
+        _luxDebounceTimer?.cancel();
+        _luxDebounceTimer = Timer(const Duration(milliseconds: 300), () {
+          if (!mounted) return;
+          setState(() => _autoComputedBrightness = newAuto);
+          ScreenBrightness().setScreenBrightness(_effectiveBrightness());
+        });
+      },
+      onError: (_) {}, // 에러 시 마지막 유효값 유지
+    );
+  }
+
+  Future<void> _toggleAutoMode() async {
+    final newAuto = !_autoBrightnessEnabled;
+    setState(() => _autoBrightnessEnabled = newAuto);
+    await ref.read(settingsProvider.notifier).setAutoBrightness(newAuto);
+
+    if (newAuto && _hasSensor) {
+      _subscribeLuxStream();
+    } else {
+      _luxSub?.cancel();
+      _luxSub = null;
+      _luxDebounceTimer?.cancel();
+      ScreenBrightness().setScreenBrightness(_brightness);
+    }
+  }
+
+  void _adjustBrightness(double delta) {
+    if (_autoBrightnessEnabled) {
+      // 자동 모드: 오프셋 조절
+      final newOffset = (_brightnessOffset + delta).clamp(-1.0, 1.0);
+      if (newOffset == _brightnessOffset) return;
+      setState(() {
+        _brightnessOffset = newOffset;
+        _showBrightnessIndicator = true;
+      });
+      ScreenBrightness().setScreenBrightness(_effectiveBrightness());
+    } else {
+      // 수동 모드
+      final newVal = (_brightness + delta).clamp(0.0, 1.0);
+      if (newVal == _brightness) return;
+      setState(() {
+        _brightness = newVal;
+        _showBrightnessIndicator = true;
+      });
+      ScreenBrightness().setScreenBrightness(_brightness);
+    }
+
+    _brightnessIndicatorTimer?.cancel();
+    _brightnessIndicatorTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _showBrightnessIndicator = false);
+    });
+  }
+
+  void _saveBrightness() {
+    if (_autoBrightnessEnabled) {
+      ref.read(settingsProvider.notifier).setBrightnessOffset(_brightnessOffset);
+    } else {
+      ref.read(settingsProvider.notifier).setBrightness(_brightness);
     }
   }
 
@@ -679,6 +831,54 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _BrightnessIndicator extends StatelessWidget {
+  const _BrightnessIndicator({required this.value, this.isAuto = false});
+
+  final double value;
+  final bool isAuto;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 36,
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      decoration: BoxDecoration(
+        color: Colors.black54,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            isAuto ? Icons.brightness_auto : Icons.brightness_high,
+            color: Colors.white70,
+            size: 18,
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 100,
+            child: RotatedBox(
+              quarterTurns: 3,
+              child: LinearProgressIndicator(
+                value: value,
+                backgroundColor: Colors.white24,
+                valueColor:
+                    const AlwaysStoppedAnimation<Color>(Colors.white70),
+                minHeight: 6,
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            isAuto ? 'AUTO' : '${(value * 100).round()}',
+            style: const TextStyle(color: Colors.white70, fontSize: 10),
+          ),
+        ],
       ),
     );
   }

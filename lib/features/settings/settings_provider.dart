@@ -4,15 +4,39 @@ import 'package:kreader/features/library/library_provider.dart';
 enum AppTheme { light, dark, sepia }
 
 class AppSettings {
-  const AppSettings({this.fontSize = 16.0, this.theme = AppTheme.light});
+  const AppSettings({
+    this.fontSize = 16.0,
+    this.theme = AppTheme.light,
+    this.brightness = 0.5,
+    this.autoBrightness = false,
+    this.brightnessOffset = 0.0,
+  });
 
   final double fontSize;
   final AppTheme theme;
 
-  AppSettings copyWith({double? fontSize, AppTheme? theme}) {
+  /// 수동 모드 화면 밝기 (0.0 ~ 1.0). 기본값 0.5.
+  final double brightness;
+
+  /// 자동 밝기 모드 ON/OFF.
+  final bool autoBrightness;
+
+  /// 자동 밝기 모드에서 사용자 선호 오프셋 (-1.0 ~ 1.0). 기본값 0.0.
+  final double brightnessOffset;
+
+  AppSettings copyWith({
+    double? fontSize,
+    AppTheme? theme,
+    double? brightness,
+    bool? autoBrightness,
+    double? brightnessOffset,
+  }) {
     return AppSettings(
       fontSize: fontSize ?? this.fontSize,
       theme: theme ?? this.theme,
+      brightness: brightness ?? this.brightness,
+      autoBrightness: autoBrightness ?? this.autoBrightness,
+      brightnessOffset: brightnessOffset ?? this.brightnessOffset,
     );
   }
 }
@@ -26,6 +50,9 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
     final storage = ref.watch(storageServiceProvider);
     final fontSizeStr = await storage.getSetting('fontSize');
     final themeStr = await storage.getSetting('theme');
+    final brightnessStr = await storage.getSetting('brightness');
+    final autoBrightnessStr = await storage.getSetting('autoBrightness');
+    final brightnessOffsetStr = await storage.getSetting('brightnessOffset');
     return AppSettings(
       fontSize:
           fontSizeStr != null ? double.tryParse(fontSizeStr) ?? 16.0 : 16.0,
@@ -33,6 +60,13 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
           ? AppTheme.values.firstWhere((t) => t.name == themeStr,
               orElse: () => AppTheme.light)
           : AppTheme.light,
+      brightness: brightnessStr != null
+          ? double.tryParse(brightnessStr) ?? 0.5
+          : 0.5,
+      autoBrightness: autoBrightnessStr == 'true',
+      brightnessOffset: brightnessOffsetStr != null
+          ? double.tryParse(brightnessOffsetStr) ?? 0.0
+          : 0.0,
     );
   }
 
@@ -46,5 +80,31 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
     await ref.read(storageServiceProvider).setSetting('theme', theme.name);
     state = AsyncData(
         (state.valueOrNull ?? const AppSettings()).copyWith(theme: theme));
+  }
+
+  Future<void> setBrightness(double brightness) async {
+    final clamped = brightness.clamp(0.0, 1.0);
+    await ref
+        .read(storageServiceProvider)
+        .setSetting('brightness', '$clamped');
+    state = AsyncData((state.valueOrNull ?? const AppSettings())
+        .copyWith(brightness: clamped));
+  }
+
+  Future<void> setAutoBrightness(bool enabled) async {
+    await ref
+        .read(storageServiceProvider)
+        .setSetting('autoBrightness', '$enabled');
+    state = AsyncData((state.valueOrNull ?? const AppSettings())
+        .copyWith(autoBrightness: enabled));
+  }
+
+  Future<void> setBrightnessOffset(double offset) async {
+    final clamped = offset.clamp(-1.0, 1.0);
+    await ref
+        .read(storageServiceProvider)
+        .setSetting('brightnessOffset', '$clamped');
+    state = AsyncData((state.valueOrNull ?? const AppSettings())
+        .copyWith(brightnessOffset: clamped));
   }
 }

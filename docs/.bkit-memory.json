@@ -1,8 +1,10 @@
 {
-  "sessionCount": 5,
+  "sessionCount": 6,
   "lastSession": {
-    "startedAt": "2026-02-13T00:08:37.894Z",
+    "startedAt": "2026-02-25T00:00:00.000Z",
     "platform": "claude",
-    "level": "Starter"
-  }
+    "level": "Dynamic"
+  },
+  "currentFeature": "auto-brightness",
+  "phase": "do"
 }
