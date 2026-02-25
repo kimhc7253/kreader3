@@ -219,7 +219,20 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       key: _scaffoldKey,
       endDrawer: _epubController != null ? _buildTocDrawer() : null,
       body: GestureDetector(
-        onTap: () => setState(() => _controlsVisible = !_controlsVisible),
+        onTapUp: (details) {
+          if (_txtLines != null) {
+            final width = MediaQuery.of(context).size.width;
+            final x = details.localPosition.dx;
+            if (x < width * 0.25) {
+              _scrollPage(forward: false);
+              return;
+            } else if (x > width * 0.75) {
+              _scrollPage(forward: true);
+              return;
+            }
+          }
+          setState(() => _controlsVisible = !_controlsVisible);
+        },
         child: Stack(
           children: [
             _buildReader(),
@@ -230,9 +243,32 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     );
   }
 
+  void _scrollPage({required bool forward}) {
+    if (!_scrollController.hasClients) return;
+    final pageHeight = MediaQuery.of(context).size.height;
+    final target = forward
+        ? _scrollController.offset + pageHeight
+        : _scrollController.offset - pageHeight;
+    _scrollController.animateTo(
+      target.clamp(0.0, _scrollController.position.maxScrollExtent),
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOut,
+    );
+  }
+
   Widget _buildReader() {
     if (_txtLines != null) {
-      return _buildTxtReader();
+      return GestureDetector(
+        onHorizontalDragEnd: (details) {
+          final velocity = details.primaryVelocity ?? 0;
+          if (velocity < -300) {
+            _scrollPage(forward: true);
+          } else if (velocity > 300) {
+            _scrollPage(forward: false);
+          }
+        },
+        child: _buildTxtReader(),
+      );
     }
     if (_epubController != null) {
       return EpubView(controller: _epubController!);
