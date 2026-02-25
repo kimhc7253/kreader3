@@ -78,6 +78,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       await storage.recordOpen(widget.bookId, entryPath: widget.entryPath);
       ref.invalidate(recentProvider);
 
+      // 마지막 열람 위치 저장 (재시작 시 복원용)
+      String lastLocation = '/reader/${widget.bookId}';
+      if (widget.entryPath != null) {
+        lastLocation +=
+            '?entryPath=${Uri.encodeComponent(widget.entryPath!)}';
+      }
+      await storage.setSetting('last_location', lastLocation);
+
       if (book.fileType == FileType.zip && widget.entryPath != null) {
         // ZIP 내 파일 → 백그라운드에서 bytes 추출 후 처리
         final entryName = widget.entryPath!;

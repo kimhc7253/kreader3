@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kreader/features/archive/archive_browser_screen.dart';
+import 'package:kreader/features/library/library_provider.dart';
 import 'package:kreader/features/library/library_screen.dart';
 import 'package:kreader/features/reader/reader_screen.dart';
 import 'package:kreader/features/recent/recent_screen.dart';
 import 'package:kreader/features/settings/settings_screen.dart';
 
-final router = GoRouter(
-  initialLocation: '/library',
+GoRouter buildRouter(String initialLocation) => GoRouter(
+  initialLocation: initialLocation,
   routes: [
     ShellRoute(
       builder: (context, state, child) => MainScaffold(child: child),
@@ -42,7 +44,7 @@ final router = GoRouter(
   ],
 );
 
-class MainScaffold extends StatelessWidget {
+class MainScaffold extends ConsumerWidget {
   const MainScaffold({super.key, required this.child});
 
   final Widget child;
@@ -55,20 +57,16 @@ class MainScaffold extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       body: child,
       bottomNavigationBar: NavigationBar(
         selectedIndex: _locationToIndex(context),
         onDestinationSelected: (index) {
-          switch (index) {
-            case 0:
-              context.go('/library');
-            case 1:
-              context.go('/recent');
-            case 2:
-              context.go('/settings');
-          }
+          final paths = ['/library', '/recent', '/settings'];
+          final path = paths[index];
+          context.go(path);
+          ref.read(storageServiceProvider).setSetting('last_location', path);
         },
         destinations: const [
           NavigationDestination(icon: Icon(Icons.book), label: '서재'),
