@@ -5,6 +5,8 @@ import 'package:archive/archive_io.dart';
 import 'package:epub_view/epub_view.dart';
 // ignore: implementation_imports
 import 'package:epub_view/src/data/models/chapter.dart';
+// ignore: implementation_imports
+import 'package:epub_view/src/data/models/chapter_view_value.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_charset_detector/flutter_charset_detector.dart';
@@ -237,6 +239,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
           children: [
             _buildReader(),
             if (_controlsVisible) _buildTopBar(context),
+            if (_controlsVisible)
+              Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                child: _buildBottomBar(),
+              ),
           ],
         ),
       ),
@@ -280,7 +289,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     final lines = _txtLines!;
     return ListView.builder(
       controller: _scrollController,
-      padding: const EdgeInsets.fromLTRB(20, 80, 20, 40),
+      padding: const EdgeInsets.fromLTRB(20, 80, 20, 80),
       itemCount: lines.length,
       itemBuilder: (context, i) {
         final line = lines[i];
@@ -385,6 +394,265 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     );
   }
 
+  // ── 페이지 이동 헬퍼 ───────────────────────────────
+
+  double _currentProgress() {
+    if (_txtLines != null && _scrollController.hasClients) {
+      final max = _scrollController.position.maxScrollExtent;
+      return max > 0 ? (_scrollController.offset / max).clamp(0.0, 1.0) : 0.0;
+    }
+    if (_epubController != null) {
+      final toc = _epubController!.tableOfContentsListenable.value;
+      final value = _epubController!.currentValueListenable.value;
+      if (toc.length > 1 && value != null) {
+        return ((value.chapterNumber - 1) / (toc.length - 1)).clamp(0.0, 1.0);
+      }
+    }
+    return 0.0;
+  }
+
+  int _getTotalItems() {
+    if (_txtLines != null && _scrollController.hasClients) {
+      final maxExtent = _scrollController.position.maxScrollExtent;
+      if (maxExtent <= 0) return 1;
+      final screenHeight = MediaQuery.of(context).size.height;
+      return (maxExtent / screenHeight).ceil() + 1;
+    }
+    if (_epubController != null) {
+      final count = _epubController!.tableOfContentsListenable.value.length;
+      return count > 0 ? count : 1;
+    }
+    return 1;
+  }
+
+  int _progressToItem(double progress, int totalItems) {
+    if (totalItems <= 1) return 1;
+    return (progress * (totalItems - 1)).round() + 1;
+  }
+
+  void _navigateTo(double progress) {
+    if (_txtLines != null && _scrollController.hasClients) {
+      final maxExtent = _scrollController.position.maxScrollExtent;
+      _scrollController.animateTo(
+        (progress * maxExtent).clamp(0.0, maxExtent),
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
+    } else if (_epubController != null) {
+      final toc = _epubController!.tableOfContentsListenable.value;
+      if (toc.isNotEmpty) {
+        final idx =
+            (progress * (toc.length - 1)).round().clamp(0, toc.length - 1);
+        _epubController!.jumpTo(index: toc[idx].startIndex);
+      }
+    }
+  }
+
+  void _showGoToDialog() {
+    final isEpub = _epubController != null;
+    var sliderValue = _currentProgress();
+    final totalItems = _getTotalItems();
+    final label = isEpub ? '챕터' : '페이지';
+
+    final percentCtrl = TextEditingController(
+      text: (sliderValue * 100).toStringAsFixed(2),
+    );
+    final itemCtrl = TextEditingController(
+      text: _progressToItem(sliderValue, totalItems).toString(),
+    );
+
+    bool syncing = false;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setModalState) {
+          void syncFromSlider(double val) {
+            if (syncing) return;
+            syncing = true;
+            sliderValue = val.clamp(0.0, 1.0);
+            percentCtrl.text = (sliderValue * 100).toStringAsFixed(2);
+            itemCtrl.text =
+                _progressToItem(sliderValue, totalItems).toString();
+            setModalState(() {});
+            syncing = false;
+          }
+
+          void syncFromPercent(String text) {
+            if (syncing) return;
+            final val = double.tryParse(text);
+            if (val == null) return;
+            syncing = true;
+            sliderValue = (val / 100).clamp(0.0, 1.0);
+            itemCtrl.text =
+                _progressToItem(sliderValue, totalItems).toString();
+            setModalState(() {});
+            syncing = false;
+          }
+
+          void syncFromItem(String text) {
+            if (syncing) return;
+            final item = int.tryParse(text);
+            if (item == null || totalItems <= 1) return;
+            syncing = true;
+            sliderValue =
+                ((item - 1) / (totalItems - 1)).clamp(0.0, 1.0);
+            percentCtrl.text = (sliderValue * 100).toStringAsFixed(2);
+            setModalState(() {});
+            syncing = false;
+          }
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              24,
+              24,
+              24,
+              MediaQuery.of(context).viewInsets.bottom + 24,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '페이지 이동',
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 12),
+                Slider(
+                  value: sliderValue,
+                  onChanged: syncFromSlider,
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: percentCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        decoration: const InputDecoration(
+                          labelText: '진행률 (%)',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        onChanged: syncFromPercent,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        controller: itemCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: '$label (1~$totalItems)',
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        onChanged: syncFromItem,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: const Text('취소'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _navigateTo(sliderValue);
+                        },
+                        child: const Text('이동'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    ).whenComplete(() {
+      percentCtrl.dispose();
+      itemCtrl.dispose();
+    });
+  }
+
+  Widget _buildBottomBar() {
+    Widget bar;
+    if (_txtLines != null) {
+      bar = AnimatedBuilder(
+        animation: _scrollController,
+        builder: (context, _) {
+          final hasClients = _scrollController.hasClients;
+          final maxExtent =
+              hasClients ? _scrollController.position.maxScrollExtent : 0.0;
+          final offset = hasClients ? _scrollController.offset : 0.0;
+          final progress = maxExtent > 0
+              ? (offset / maxExtent).clamp(0.0, 1.0)
+              : 0.0;
+
+          String pageInfo = '';
+          if (hasClients && maxExtent > 0) {
+            final screenHeight = MediaQuery.of(context).size.height;
+            final currentPage = (offset / screenHeight).floor() + 1;
+            final totalPages = (maxExtent / screenHeight).ceil() + 1;
+            pageInfo = '$currentPage/$totalPages페이지';
+          }
+
+          return _ReaderStatusBar(
+            progress: progress,
+            label: '${(progress * 100).toStringAsFixed(2)}%',
+            chapterInfo: pageInfo,
+          );
+        },
+      );
+    } else if (_epubController != null) {
+      bar = ValueListenableBuilder<List<EpubViewChapter>>(
+        valueListenable: _epubController!.tableOfContentsListenable,
+        builder: (context, toc, _) {
+          return ValueListenableBuilder<EpubChapterViewValue?>(
+            valueListenable: _epubController!.currentValueListenable,
+            builder: (context, value, _) {
+              final total = toc.length;
+              final current = value?.chapterNumber ?? 0;
+              final progress =
+                  total > 0 ? (current / total).clamp(0.0, 1.0) : 0.0;
+              final chapterInfo = total > 0 ? '$current/$total챕터' : '';
+              return _ReaderStatusBar(
+                progress: progress,
+                label: '${(progress * 100).toStringAsFixed(2)}%',
+                chapterInfo: chapterInfo,
+              );
+            },
+          );
+        },
+      );
+    } else {
+      return const SizedBox.shrink();
+    }
+
+    return GestureDetector(
+      onTap: _showGoToDialog,
+      behavior: HitTestBehavior.opaque,
+      child: bar,
+    );
+  }
+
   void _showFontSizeDialog() {
     showModalBottomSheet<void>(
       context: context,
@@ -410,6 +678,57 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ReaderStatusBar extends StatelessWidget {
+  const _ReaderStatusBar({
+    required this.progress,
+    required this.label,
+    this.chapterInfo = '',
+  });
+
+  final double progress;
+  final String label;
+  final String chapterInfo;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.black54,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(2),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  backgroundColor: Colors.white24,
+                  valueColor:
+                      const AlwaysStoppedAnimation<Color>(Colors.white70),
+                  minHeight: 4,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              label,
+              style: const TextStyle(color: Colors.white, fontSize: 12),
+            ),
+            if (chapterInfo.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Text(
+                chapterInfo,
+                style: const TextStyle(color: Colors.white70, fontSize: 12),
+              ),
+            ],
+          ],
         ),
       ),
     );
