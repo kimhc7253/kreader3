@@ -269,6 +269,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
     final fullScreen =
         ref.watch(settingsProvider).valueOrNull?.fullScreen ?? false;
+    final theme =
+        ref.watch(settingsProvider).valueOrNull?.theme ?? AppTheme.light;
+    final tc = _readerThemeColors(theme);
 
     if (_loadError != null) {
       return Scaffold(
@@ -304,14 +307,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       },
       child: Stack(
         children: [
-          _buildReader(),
-          if (_controlsVisible) _buildTopBar(context),
+          _buildReader(tc),
+          if (_controlsVisible) _buildTopBar(context, tc),
           if (_controlsVisible)
             Positioned(
               bottom: 0,
               left: 0,
               right: 0,
-              child: _buildBottomBar(),
+              child: _buildBottomBar(tc),
             ),
           // 왼쪽 가장자리: 위아래 드래그로 밝기 조절
           Positioned(
@@ -351,7 +354,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
     return Scaffold(
       key: _scaffoldKey,
-      endDrawer: _epubController != null ? _buildTocDrawer() : null,
+      backgroundColor: tc.contentBg,
+      endDrawer: _epubController != null ? _buildTocDrawer(tc) : null,
       body: body,
     );
   }
@@ -383,18 +387,21 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     }
   }
 
-  Widget _buildReader() {
+  Widget _buildReader(_ReaderThemeColors tc) {
     if (_txtLines != null) {
-      return GestureDetector(
-        onHorizontalDragEnd: (details) {
-          final velocity = details.primaryVelocity ?? 0;
-          if (velocity < -300) {
-            _scrollPage(forward: true);
-          } else if (velocity > 300) {
-            _scrollPage(forward: false);
-          }
-        },
-        child: _buildTxtReader(),
+      return ColoredBox(
+        color: tc.contentBg,
+        child: GestureDetector(
+          onHorizontalDragEnd: (details) {
+            final velocity = details.primaryVelocity ?? 0;
+            if (velocity < -300) {
+              _scrollPage(forward: true);
+            } else if (velocity > 300) {
+              _scrollPage(forward: false);
+            }
+          },
+          child: _buildTxtReader(tc),
+        ),
       );
     }
     if (_epubController != null) {
@@ -403,7 +410,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     return const Center(child: CircularProgressIndicator());
   }
 
-  Widget _buildTxtReader() {
+  Widget _buildTxtReader(_ReaderThemeColors tc) {
     final lines = _txtLines!;
     return ScrollablePositionedList.builder(
       itemScrollController: _itemScrollController,
@@ -418,20 +425,23 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(
                   line,
-                  style: TextStyle(fontSize: _fontSize, height: 1.7),
+                  style: TextStyle(
+                      fontSize: _fontSize, height: 1.7, color: tc.textColor),
                 ),
               );
       },
     );
   }
 
-  Widget _buildTopBar(BuildContext context) {
+  Widget _buildTopBar(BuildContext context, _ReaderThemeColors tc) {
     return SafeArea(
       child: Column(
         children: [
           AppBar(
-            backgroundColor: Colors.black54,
-            foregroundColor: Colors.white,
+            backgroundColor: tc.barBg,
+            foregroundColor: tc.barFg,
+            surfaceTintColor: Colors.transparent,
+            scrolledUnderElevation: 0,
             title: Text(_book!.title, style: const TextStyle(fontSize: 14)),
             actions: [
               if (_hasSensor)
@@ -458,13 +468,16 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                 ),
             ],
           ),
+          if (tc.barBorder != Colors.transparent)
+            Container(height: 1, color: tc.barBorder),
         ],
       ),
     );
   }
 
-  Widget _buildTocDrawer() {
+  Widget _buildTocDrawer(_ReaderThemeColors tc) {
     return Drawer(
+      backgroundColor: tc.contentBg,
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -506,7 +519,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                         fontSize: isSub ? 13 : 15,
                         fontWeight:
                             isSub ? FontWeight.normal : FontWeight.w500,
-                        color: isSub ? Colors.grey.shade700 : null,
+                        color: isSub
+                            ? tc.textColor.withValues(alpha: 0.6)
+                            : tc.textColor,
                       ),
                     ),
                     onTap: () {
@@ -672,11 +687,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
     bool syncing = false;
 
+    final tc = _readerThemeColors(
+        ref.read(settingsProvider).valueOrNull?.theme ?? AppTheme.light);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      backgroundColor: tc.contentBg,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
@@ -715,30 +733,51 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
             syncing = false;
           }
 
+          const fieldBorder = OutlineInputBorder(
+            borderRadius: BorderRadius.all(Radius.circular(10)),
+          );
+
           return Padding(
             padding: EdgeInsets.fromLTRB(
+              20,
               24,
-              24,
-              24,
-              MediaQuery.of(context).viewInsets.bottom + 24,
+              20,
+              MediaQuery.of(context).viewInsets.bottom + 20,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '페이지 이동',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontWeight: FontWeight.bold),
+                // 헤더: 타이틀 + 닫기 버튼
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      '페이지 이동',
+                      style: TextStyle(
+                          fontSize: 18, fontWeight: FontWeight.w700),
+                    ),
+                    GestureDetector(
+                      onTap: () => Navigator.pop(ctx),
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8F6F1),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: const Icon(Icons.close,
+                            size: 18, color: Color(0xFF636366)),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 20),
                 Slider(
                   value: sliderValue,
                   onChanged: syncFromSlider,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
@@ -748,8 +787,19 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                             decimal: true),
                         decoration: const InputDecoration(
                           labelText: '진행률 (%)',
-                          border: OutlineInputBorder(),
+                          floatingLabelBehavior:
+                              FloatingLabelBehavior.always,
+                          border: fieldBorder,
+                          enabledBorder: fieldBorder,
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius:
+                                BorderRadius.all(Radius.circular(10)),
+                            borderSide: BorderSide(
+                                color: Color(0xFF3730A3), width: 1.5),
+                          ),
                           isDense: true,
+                          contentPadding:
+                              EdgeInsets.symmetric(horizontal: 12, vertical: 14),
                         ),
                         onChanged: syncFromPercent,
                       ),
@@ -761,34 +811,58 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                         keyboardType: TextInputType.number,
                         decoration: InputDecoration(
                           labelText: '$label (1~$totalItems)',
-                          border: const OutlineInputBorder(),
+                          floatingLabelBehavior:
+                              FloatingLabelBehavior.always,
+                          border: fieldBorder,
+                          enabledBorder: fieldBorder,
+                          focusedBorder: const OutlineInputBorder(
+                            borderRadius:
+                                BorderRadius.all(Radius.circular(10)),
+                            borderSide: BorderSide(
+                                color: Color(0xFF3730A3), width: 1.5),
+                          ),
                           isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 14),
                         ),
                         onChanged: syncFromItem,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        child: const Text('취소'),
+                const SizedBox(height: 20),
+                SizedBox(
+                  height: 48,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: () => Navigator.pop(ctx),
+                          child: const Text('취소'),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          _navigateTo(sliderValue);
-                        },
-                        child: const Text('이동'),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _navigateTo(sliderValue);
+                          },
+                          child: const Text('이동'),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -801,7 +875,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     });
   }
 
-  Widget _buildBottomBar() {
+  Widget _buildBottomBar(_ReaderThemeColors tc) {
     Widget bar;
     if (_txtLines != null) {
       final totalLines = _txtLines!.length;
@@ -818,6 +892,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
             progress: progress,
             label: '${(progress * 100).toStringAsFixed(2)}%',
             chapterInfo: '${firstLine + 1}/$totalLines행',
+            barColor: tc.barBg,
+            progressColor: tc.progressColor,
+            textColor: tc.barFg,
+            borderColor: tc.barBorder,
           );
         },
       );
@@ -837,6 +915,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                 progress: progress,
                 label: '${(progress * 100).toStringAsFixed(2)}%',
                 chapterInfo: chapterInfo,
+                barColor: tc.barBg,
+                progressColor: tc.progressColor,
+                textColor: tc.barFg,
+                borderColor: tc.barBorder,
               );
             },
           );
@@ -854,8 +936,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   }
 
   void _showFontSizeDialog() {
+    final tc = _readerThemeColors(
+        ref.read(settingsProvider).valueOrNull?.theme ?? AppTheme.light);
     showModalBottomSheet<void>(
       context: context,
+      backgroundColor: tc.contentBg,
       builder: (_) => StatefulBuilder(
         builder: (context, setModalState) => Padding(
           padding: const EdgeInsets.all(24),
@@ -937,16 +1022,29 @@ class _ReaderStatusBar extends StatelessWidget {
     required this.progress,
     required this.label,
     this.chapterInfo = '',
+    this.barColor = const Color(0x8A000000),
+    this.progressColor = const Color(0xB3FFFFFF),
+    this.textColor = const Color(0xFFFFFFFF),
+    this.borderColor = Colors.transparent,
   });
 
   final double progress;
   final String label;
   final String chapterInfo;
+  final Color barColor;
+  final Color progressColor;
+  final Color textColor;
+  final Color borderColor;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: Colors.black54,
+      decoration: BoxDecoration(
+        color: barColor,
+        border: borderColor != Colors.transparent
+            ? Border(top: BorderSide(color: borderColor, width: 1))
+            : null,
+      ),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: SafeArea(
         top: false,
@@ -958,8 +1056,7 @@ class _ReaderStatusBar extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: progress,
                   backgroundColor: Colors.white24,
-                  valueColor:
-                      const AlwaysStoppedAnimation<Color>(Colors.white70),
+                  valueColor: AlwaysStoppedAnimation<Color>(progressColor),
                   minHeight: 4,
                 ),
               ),
@@ -967,18 +1064,70 @@ class _ReaderStatusBar extends StatelessWidget {
             const SizedBox(width: 12),
             Text(
               label,
-              style: const TextStyle(color: Colors.white, fontSize: 12),
+              style: TextStyle(color: textColor, fontSize: 12),
             ),
             if (chapterInfo.isNotEmpty) ...[
               const SizedBox(width: 8),
               Text(
                 chapterInfo,
-                style: const TextStyle(color: Colors.white70, fontSize: 12),
+                style: TextStyle(
+                    color: textColor.withValues(alpha: 0.7), fontSize: 12),
               ),
             ],
           ],
         ),
       ),
     );
+  }
+}
+
+// ── 리더 테마 색상 ──────────────────────────────────
+
+class _ReaderThemeColors {
+  const _ReaderThemeColors({
+    required this.barBg,
+    required this.contentBg,
+    required this.textColor,
+    required this.progressColor,
+    required this.barFg,
+    this.barBorder = Colors.transparent,
+  });
+
+  final Color barBg;
+  final Color contentBg;
+  final Color textColor;
+  final Color progressColor;
+  final Color barFg;
+  /// 상단/하단 바와 컨텐츠 사이 구분선 색상
+  final Color barBorder;
+}
+
+_ReaderThemeColors _readerThemeColors(AppTheme theme) {
+  switch (theme) {
+    case AppTheme.light:
+      return const _ReaderThemeColors(
+        barBg: Color(0xFF161618),
+        contentBg: Color(0xFFFFFDF8),
+        textColor: Color(0xFF1C1C1E),
+        progressColor: Color(0xFF7C8CF8),
+        barFg: Color(0xFFFFFFFF),
+      );
+    case AppTheme.dark:
+      return const _ReaderThemeColors(
+        barBg: Color(0xFF0D0D0F),
+        contentBg: Color(0xFF111113),
+        textColor: Color(0xFFD4D4D8),
+        progressColor: Color(0xFF7C8CF8),
+        barFg: Color(0xFFF2F2F7),
+        barBorder: Color(0xFF2C2C2E),
+      );
+    case AppTheme.sepia:
+      return const _ReaderThemeColors(
+        barBg: Color(0xFF2C1810),
+        contentBg: Color(0xFFFBF5E6),
+        textColor: Color(0xFF3D2B1A),
+        progressColor: Color(0xFF8B6B4A),
+        barFg: Color(0xFFEDE0C8),
+      );
   }
 }
