@@ -10,6 +10,7 @@ class AppSettings {
     this.brightness = 0.5,
     this.autoBrightness = false,
     this.brightnessOffset = 0.0,
+    this.fullScreen = false,
   });
 
   final double fontSize;
@@ -24,12 +25,16 @@ class AppSettings {
   /// 자동 밝기 모드에서 사용자 선호 오프셋 (-1.0 ~ 1.0). 기본값 0.0.
   final double brightnessOffset;
 
+  /// 전체화면 모드 (상태바·가상버튼 숨김). 기본값 false.
+  final bool fullScreen;
+
   AppSettings copyWith({
     double? fontSize,
     AppTheme? theme,
     double? brightness,
     bool? autoBrightness,
     double? brightnessOffset,
+    bool? fullScreen,
   }) {
     return AppSettings(
       fontSize: fontSize ?? this.fontSize,
@@ -37,6 +42,7 @@ class AppSettings {
       brightness: brightness ?? this.brightness,
       autoBrightness: autoBrightness ?? this.autoBrightness,
       brightnessOffset: brightnessOffset ?? this.brightnessOffset,
+      fullScreen: fullScreen ?? this.fullScreen,
     );
   }
 }
@@ -53,6 +59,7 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
     final brightnessStr = await storage.getSetting('brightness');
     final autoBrightnessStr = await storage.getSetting('autoBrightness');
     final brightnessOffsetStr = await storage.getSetting('brightnessOffset');
+    final fullScreenStr = await storage.getSetting('fullScreen');
     return AppSettings(
       fontSize:
           fontSizeStr != null ? double.tryParse(fontSizeStr) ?? 16.0 : 16.0,
@@ -67,6 +74,7 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
       brightnessOffset: brightnessOffsetStr != null
           ? double.tryParse(brightnessOffsetStr) ?? 0.0
           : 0.0,
+      fullScreen: fullScreenStr == 'true',
     );
   }
 
@@ -106,5 +114,13 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
         .setSetting('brightnessOffset', '$clamped');
     state = AsyncData((state.valueOrNull ?? const AppSettings())
         .copyWith(brightnessOffset: clamped));
+  }
+
+  Future<void> setFullScreen(bool enabled) async {
+    await ref
+        .read(storageServiceProvider)
+        .setSetting('fullScreen', '$enabled');
+    state = AsyncData((state.valueOrNull ?? const AppSettings())
+        .copyWith(fullScreen: enabled));
   }
 }

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/services.dart';
+
 import 'package:archive/archive_io.dart';
 import 'package:epub_view/epub_view.dart';
 // ignore: implementation_imports
@@ -88,8 +90,17 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     _brightness = settings?.brightness ?? 0.5;
     _autoBrightnessEnabled = settings?.autoBrightness ?? false;
     _brightnessOffset = settings?.brightnessOffset ?? 0.0;
+    _applyFullScreenMode(settings?.fullScreen ?? false);
     _initAutoBrightness();
     _loadBook();
+  }
+
+  void _applyFullScreenMode(bool fullScreen) {
+    if (fullScreen) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    } else {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
   }
 
   Future<void> _initAutoBrightness() async {
@@ -242,11 +253,23 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     _itemPositionsListener.itemPositions.removeListener(_onItemPositionsChanged);
     _epubController?.dispose();
     ScreenBrightness().resetScreenBrightness();
+    // 전체화면 해제: 다른 화면에서 OS 바가 복원되도록
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    // 전체화면 설정 변경 감지
+    ref.listen<AsyncValue<AppSettings>>(settingsProvider, (prev, next) {
+      final prevFs = prev?.valueOrNull?.fullScreen ?? false;
+      final nextFs = next.valueOrNull?.fullScreen ?? false;
+      if (prevFs != nextFs) _applyFullScreenMode(nextFs);
+    });
+
+    final fullScreen =
+        ref.watch(settingsProvider).valueOrNull?.fullScreen ?? false;
+
     if (_loadError != null) {
       return Scaffold(
         appBar: AppBar(title: const Text('읽기 오류')),
@@ -264,65 +287,72 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
+    Widget body = GestureDetector(
+      onTapUp: (details) {
+        if (_txtLines != null) {
+          final width = MediaQuery.of(context).size.width;
+          final x = details.localPosition.dx;
+          if (x < width * 0.25) {
+            _scrollPage(forward: false);
+            return;
+          } else if (x > width * 0.75) {
+            _scrollPage(forward: true);
+            return;
+          }
+        }
+        setState(() => _controlsVisible = !_controlsVisible);
+      },
+      child: Stack(
+        children: [
+          _buildReader(),
+          if (_controlsVisible) _buildTopBar(context),
+          if (_controlsVisible)
+            Positioned(
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: _buildBottomBar(),
+            ),
+          // 왼쪽 가장자리: 위아래 드래그로 밝기 조절
+          Positioned(
+            top: 0,
+            bottom: 0,
+            left: 0,
+            width: MediaQuery.of(context).size.width * 0.15,
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onVerticalDragUpdate: (details) {
+                _adjustBrightness(-details.delta.dy / 300);
+              },
+              onVerticalDragEnd: (_) => _saveBrightness(),
+            ),
+          ),
+          // 밝기 인디케이터
+          if (_showBrightnessIndicator)
+            Positioned(
+              left: 16,
+              top: 0,
+              bottom: 0,
+              child: Center(
+                child: _BrightnessIndicator(
+                  value: _effectiveBrightness(),
+                  isAuto: _autoBrightnessEnabled,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+
+    // 전체화면 OFF: SafeArea로 OS 영역 회피
+    if (!fullScreen) {
+      body = SafeArea(child: body);
+    }
+
     return Scaffold(
       key: _scaffoldKey,
       endDrawer: _epubController != null ? _buildTocDrawer() : null,
-      body: GestureDetector(
-        onTapUp: (details) {
-          if (_txtLines != null) {
-            final width = MediaQuery.of(context).size.width;
-            final x = details.localPosition.dx;
-            if (x < width * 0.25) {
-              _scrollPage(forward: false);
-              return;
-            } else if (x > width * 0.75) {
-              _scrollPage(forward: true);
-              return;
-            }
-          }
-          setState(() => _controlsVisible = !_controlsVisible);
-        },
-        child: Stack(
-          children: [
-            _buildReader(),
-            if (_controlsVisible) _buildTopBar(context),
-            if (_controlsVisible)
-              Positioned(
-                bottom: 0,
-                left: 0,
-                right: 0,
-                child: _buildBottomBar(),
-              ),
-            // 왼쪽 가장자리: 위아래 드래그로 밝기 조절
-            Positioned(
-              top: 0,
-              bottom: 0,
-              left: 0,
-              width: MediaQuery.of(context).size.width * 0.15,
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onVerticalDragUpdate: (details) {
-                  _adjustBrightness(-details.delta.dy / 300);
-                },
-                onVerticalDragEnd: (_) => _saveBrightness(),
-              ),
-            ),
-            // 밝기 인디케이터
-            if (_showBrightnessIndicator)
-              Positioned(
-                left: 16,
-                top: 0,
-                bottom: 0,
-                child: Center(
-                  child: _BrightnessIndicator(
-                    value: _effectiveBrightness(),
-                    isAuto: _autoBrightnessEnabled,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
+      body: body,
     );
   }
 

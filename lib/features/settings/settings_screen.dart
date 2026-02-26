@@ -17,6 +17,15 @@ class SettingsScreen extends ConsumerWidget {
         data: (settings) => ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            const _SectionHeader(title: '화면'),
+            SwitchListTile(
+              title: const Text('전체화면 모드'),
+              subtitle: const Text('상태바·가상버튼 숨김'),
+              value: settings.fullScreen,
+              onChanged: (v) =>
+                  ref.read(settingsProvider.notifier).setFullScreen(v),
+            ),
+            const SizedBox(height: 24),
             const _SectionHeader(title: '읽기 테마'),
             _ThemeTile(current: settings.theme),
             const SizedBox(height: 24),
