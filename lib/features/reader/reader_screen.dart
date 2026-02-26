@@ -742,7 +742,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
               20,
               24,
               20,
-              MediaQuery.of(context).viewInsets.bottom + 20,
+              MediaQuery.of(context).viewInsets.bottom +
+                  MediaQuery.of(context).padding.bottom +
+                  20,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -941,9 +943,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: tc.contentBg,
-      builder: (_) => StatefulBuilder(
+      builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) => Padding(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.fromLTRB(
+            24,
+            24,
+            24,
+            MediaQuery.of(context).padding.bottom + 24,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
