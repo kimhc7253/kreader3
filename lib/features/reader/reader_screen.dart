@@ -358,18 +358,29 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
   void _scrollPage({required bool forward}) {
     if (_txtLines == null) return;
-    final screenHeight = MediaQuery.of(context).size.height;
-    final avgItemHeight = _fontSize * 1.7 + 4;
-    final itemsPerPage = (screenHeight / avgItemHeight).floor().clamp(1, 200);
-    final totalLines = _txtLines!.length;
-    final target = forward
-        ? (_firstVisibleLine + itemsPerPage).clamp(0, totalLines - 1)
-        : (_firstVisibleLine - itemsPerPage).clamp(0, totalLines - 1);
-    _itemScrollController.scrollTo(
-      index: target,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
-    );
+    final positions = _itemPositionsListener.itemPositions.value;
+    if (positions.isEmpty) return;
+    final viewportH = MediaQuery.of(context).size.height;
+    final fontLineFrac = (_fontSize * 1.7 + 4) / viewportH;
+
+    const dur = Duration(milliseconds: 300);
+    const curve = Curves.easeInOut;
+
+    if (forward) {
+      final last = positions.reduce((a, b) => a.index > b.index ? a : b);
+      _itemScrollController.scrollTo(
+        index: last.index,
+        alignment: last.itemLeadingEdge - 1.0 + fontLineFrac,
+        duration: dur, curve: curve,
+      );
+    } else {
+      final first = positions.reduce((a, b) => a.index < b.index ? a : b);
+      _itemScrollController.scrollTo(
+        index: first.index,
+        alignment: first.itemLeadingEdge + 1.0 - fontLineFrac,
+        duration: dur, curve: curve,
+      );
+    }
   }
 
   Widget _buildReader() {
