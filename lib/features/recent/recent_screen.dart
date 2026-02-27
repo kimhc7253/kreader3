@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kreader/features/library/library_provider.dart';
@@ -50,10 +51,10 @@ _RecentColors _recentColors(AppTheme theme) {
     case AppTheme.dark:
       return const _RecentColors(
         scaffoldBg: Color(0xFF111113),
-        appBarBg: Color(0xFF1C1C1E),
-        appBarBorder: Color(0xFF2C2C2E),
+        appBarBg: Color(0xFF2C2C2E),
+        appBarBorder: Color(0xFF3A3A3C),
         titleColor: Color(0xFFF2F2F7),
-        listBg: Color(0xFF1C1C1E),
+        listBg: Color(0xFF2C2C2E),
         itemTitleColor: Color(0xFFF2F2F7),
         percentageColor: Color(0xFF8E8E93),
         dividerColor: Color(0xFF2C2C2E),
@@ -175,11 +176,11 @@ _RecentColors _recentColors(AppTheme theme) {
 IconData _recentIconForType(FileType? type) {
   switch (type) {
     case FileType.epub:
-      return Icons.menu_book;
+      return Symbols.menu_book;
     case FileType.zip:
-      return Icons.folder_zip;
+      return Symbols.folder_zip;
     default:
-      return Icons.article;
+      return Symbols.article;
   }
 }
 

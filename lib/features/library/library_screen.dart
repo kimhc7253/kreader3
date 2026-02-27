@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kreader/features/library/library_provider.dart';
@@ -41,10 +42,10 @@ _LibColors _libColors(AppTheme theme) {
     case AppTheme.dark:
       return const _LibColors(
         scaffoldBg: Color(0xFF111113),
-        appBarBg: Color(0xFF1C1C1E),
-        appBarBorder: Color(0xFF2C2C2E),
+        appBarBg: Color(0xFF2C2C2E),
+        appBarBorder: Color(0xFF3A3A3C),
         titleColor: Color(0xFFF2F2F7),
-        cardBg: Color(0xFF1C1C1E),
+        cardBg: Color(0xFF2C2C2E),
         cardBorder: Color(0xFF2C2C2E),
         typeTextColor: Color(0xFF8E8E93),
       );
@@ -76,11 +77,11 @@ _LibColors _libColors(AppTheme theme) {
     case AppTheme.dark:
       switch (type) {
         case FileType.epub:
-          return (icon: const Color(0xFF7C8CF8), bg: const Color(0xFF1E1E3A));
+          return (icon: const Color(0xFFC7D2FE), bg: const Color(0xFF312E81));
         case FileType.txt:
-          return (icon: const Color(0xFFC96A3A), bg: const Color(0xFF2A1E10));
+          return (icon: const Color(0xFFFED7AA), bg: const Color(0xFF7C2D12));
         case FileType.zip:
-          return (icon: const Color(0xFF4ADE80), bg: const Color(0xFF0F2018));
+          return (icon: const Color(0xFFBBF7D0), bg: const Color(0xFF14532D));
       }
     case AppTheme.sepia:
       switch (type) {
@@ -97,11 +98,11 @@ _LibColors _libColors(AppTheme theme) {
 IconData _iconForType(FileType type) {
   switch (type) {
     case FileType.epub:
-      return Icons.menu_book;
+      return Symbols.menu_book;
     case FileType.zip:
-      return Icons.folder_zip;
+      return Symbols.folder_zip;
     case FileType.txt:
-      return Icons.article;
+      return Symbols.article;
   }
 }
 

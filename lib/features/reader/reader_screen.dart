@@ -692,7 +692,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: tc.contentBg,
+      backgroundColor: tc.sheetBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -942,7 +942,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
         ref.read(settingsProvider).valueOrNull?.theme ?? AppTheme.light);
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: tc.contentBg,
+      backgroundColor: tc.sheetBg,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) => Padding(
           padding: EdgeInsets.fromLTRB(
@@ -1098,7 +1098,8 @@ class _ReaderThemeColors {
     required this.progressColor,
     required this.barFg,
     this.barBorder = Colors.transparent,
-  });
+    Color? sheetBg,
+  }) : sheetBg = sheetBg ?? contentBg;
 
   final Color barBg;
   final Color contentBg;
@@ -1107,6 +1108,8 @@ class _ReaderThemeColors {
   final Color barFg;
   /// 상단/하단 바와 컨텐츠 사이 구분선 색상
   final Color barBorder;
+  /// 바텀시트 배경색 (기본값: contentBg)
+  final Color sheetBg;
 }
 
 _ReaderThemeColors _readerThemeColors(AppTheme theme) {
@@ -1121,12 +1124,13 @@ _ReaderThemeColors _readerThemeColors(AppTheme theme) {
       );
     case AppTheme.dark:
       return const _ReaderThemeColors(
-        barBg: Color(0xFF0D0D0F),
+        barBg: Color(0xFF2C2C2E),
         contentBg: Color(0xFF111113),
         textColor: Color(0xFFD4D4D8),
         progressColor: Color(0xFF7C8CF8),
         barFg: Color(0xFFF2F2F7),
         barBorder: Color(0xFF2C2C2E),
+        sheetBg: Color(0xFF2C2C2E),
       );
     case AppTheme.sepia:
       return const _ReaderThemeColors(
