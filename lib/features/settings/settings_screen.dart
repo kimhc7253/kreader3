@@ -36,6 +36,9 @@ class SettingsScreen extends ConsumerWidget {
             const SizedBox(height: 24),
             const _SectionHeader(title: '글자 크기'),
             _FontSizeTile(current: settings.fontSize),
+            const SizedBox(height: 24),
+            const _SectionHeader(title: '터치 조작'),
+            _TapLayoutTile(current: settings.tapLayout),
           ],
         ),
       ),
@@ -162,6 +165,52 @@ class _FontSizeTile extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _TapLayoutTile extends ConsumerWidget {
+  const _TapLayoutTile({required this.current});
+  final TapLayout current;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('페이지 넘기기 터치 영역'),
+          const SizedBox(height: 12),
+          SegmentedButton<TapLayout>(
+            segments: const [
+              ButtonSegment(
+                value: TapLayout.leftRight,
+                label: Text('좌/우'),
+                icon: Icon(Icons.swap_horiz),
+              ),
+              ButtonSegment(
+                value: TapLayout.topBottom,
+                label: Text('상/하'),
+                icon: Icon(Icons.swap_vert),
+              ),
+            ],
+            selected: {current},
+            onSelectionChanged: (s) =>
+                ref.read(settingsProvider.notifier).setTapLayout(s.first),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            current == TapLayout.leftRight
+                ? '좌 25% → 이전  ·  우 25% → 다음  ·  중앙 → 메뉴'
+                : '상 50% → 메뉴  ·  중 25% → 이전  ·  하 25% → 다음',
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(color: Colors.grey),
+          ),
+        ],
       ),
     );
   }

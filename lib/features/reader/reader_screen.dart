@@ -290,18 +290,34 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
+    final tapLayout = ref.read(settingsProvider).valueOrNull?.tapLayout ??
+        TapLayout.leftRight;
+
     Widget body = GestureDetector(
       onTapUp: (details) {
-        if (_txtLines != null) {
-          final width = MediaQuery.of(context).size.width;
-          final x = details.localPosition.dx;
-          if (x < width * 0.25) {
-            _scrollPage(forward: false);
-            return;
-          } else if (x > width * 0.75) {
+        final size = MediaQuery.of(context).size;
+        if (tapLayout == TapLayout.leftRight) {
+          if (_txtLines != null) {
+            final x = details.localPosition.dx;
+            if (x < size.width * 0.25) {
+              _scrollPage(forward: false);
+              return;
+            } else if (x > size.width * 0.75) {
+              _scrollPage(forward: true);
+              return;
+            }
+          }
+        } else {
+          // topBottom: 상 50% → 메뉴, 중 25% → 이전, 하 25% → 다음
+          final y = details.localPosition.dy;
+          if (y > size.height * 0.75) {
             _scrollPage(forward: true);
             return;
+          } else if (y > size.height * 0.5) {
+            _scrollPage(forward: false);
+            return;
           }
+          // 상 50%: 메뉴 토글 (fall-through)
         }
         setState(() => _controlsVisible = !_controlsVisible);
       },

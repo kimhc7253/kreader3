@@ -3,6 +3,14 @@ import 'package:kreader/features/library/library_provider.dart';
 
 enum AppTheme { light, dark, sepia }
 
+/// 페이지 넘기기 터치 영역 배치
+enum TapLayout {
+  /// 좌 25% → 이전, 우 25% → 다음, 중앙 → 메뉴 (기본값)
+  leftRight,
+  /// 상 50% → 메뉴, 중 25% → 이전, 하 25% → 다음
+  topBottom,
+}
+
 class AppSettings {
   const AppSettings({
     this.fontSize = 16.0,
@@ -11,6 +19,7 @@ class AppSettings {
     this.autoBrightness = false,
     this.brightnessOffset = 0.0,
     this.fullScreen = false,
+    this.tapLayout = TapLayout.leftRight,
   });
 
   final double fontSize;
@@ -28,6 +37,9 @@ class AppSettings {
   /// 전체화면 모드 (상태바·가상버튼 숨김). 기본값 false.
   final bool fullScreen;
 
+  /// 페이지 넘기기 터치 영역 배치. 기본값 leftRight.
+  final TapLayout tapLayout;
+
   AppSettings copyWith({
     double? fontSize,
     AppTheme? theme,
@@ -35,6 +47,7 @@ class AppSettings {
     bool? autoBrightness,
     double? brightnessOffset,
     bool? fullScreen,
+    TapLayout? tapLayout,
   }) {
     return AppSettings(
       fontSize: fontSize ?? this.fontSize,
@@ -43,6 +56,7 @@ class AppSettings {
       autoBrightness: autoBrightness ?? this.autoBrightness,
       brightnessOffset: brightnessOffset ?? this.brightnessOffset,
       fullScreen: fullScreen ?? this.fullScreen,
+      tapLayout: tapLayout ?? this.tapLayout,
     );
   }
 }
@@ -60,6 +74,7 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
     final autoBrightnessStr = await storage.getSetting('autoBrightness');
     final brightnessOffsetStr = await storage.getSetting('brightnessOffset');
     final fullScreenStr = await storage.getSetting('fullScreen');
+    final tapLayoutStr = await storage.getSetting('tapLayout');
     return AppSettings(
       fontSize:
           fontSizeStr != null ? double.tryParse(fontSizeStr) ?? 16.0 : 16.0,
@@ -75,6 +90,10 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
           ? double.tryParse(brightnessOffsetStr) ?? 0.0
           : 0.0,
       fullScreen: fullScreenStr == 'true',
+      tapLayout: tapLayoutStr != null
+          ? TapLayout.values.firstWhere((t) => t.name == tapLayoutStr,
+              orElse: () => TapLayout.leftRight)
+          : TapLayout.leftRight,
     );
   }
 
@@ -122,5 +141,13 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
         .setSetting('fullScreen', '$enabled');
     state = AsyncData((state.valueOrNull ?? const AppSettings())
         .copyWith(fullScreen: enabled));
+  }
+
+  Future<void> setTapLayout(TapLayout layout) async {
+    await ref
+        .read(storageServiceProvider)
+        .setSetting('tapLayout', layout.name);
+    state = AsyncData((state.valueOrNull ?? const AppSettings())
+        .copyWith(tapLayout: layout));
   }
 }
