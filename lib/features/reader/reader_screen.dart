@@ -458,30 +458,49 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
             foregroundColor: tc.barFg,
             surfaceTintColor: Colors.transparent,
             scrolledUnderElevation: 0,
-            title: Text(_book!.title, style: const TextStyle(fontSize: 14)),
+            toolbarHeight: 48,
+            titleSpacing: 0,
+            leadingWidth: 40,
+            title: Text(_book!.title, style: const TextStyle(fontSize: 17)),
             actions: [
               if (_hasSensor)
-                IconButton(
-                  icon: Icon(
-                    _autoBrightnessEnabled
-                        ? Icons.brightness_auto
-                        : Icons.brightness_6,
+                SizedBox(
+                  width: 36,
+                  height: 48,
+                  child: IconButton(
+                    icon: Icon(
+                      _autoBrightnessEnabled
+                          ? Icons.brightness_auto
+                          : Icons.brightness_6,
+                    ),
+                    tooltip: _autoBrightnessEnabled ? '자동 밝기 ON' : '자동 밝기 OFF',
+                    padding: EdgeInsets.zero,
+                    onPressed: _toggleAutoMode,
                   ),
-                  tooltip: _autoBrightnessEnabled ? '자동 밝기 ON' : '자동 밝기 OFF',
-                  onPressed: _toggleAutoMode,
                 ),
               if (_txtLines != null)
-                IconButton(
-                  icon: const Icon(Icons.text_fields),
-                  onPressed: _showFontSizeDialog,
+                SizedBox(
+                  width: 36,
+                  height: 48,
+                  child: IconButton(
+                    icon: const Icon(Icons.text_fields),
+                    padding: EdgeInsets.zero,
+                    onPressed: _showFontSizeDialog,
+                  ),
                 ),
               if (_epubController != null)
-                IconButton(
-                  icon: const Icon(Icons.list),
-                  tooltip: '목차',
-                  onPressed: () =>
-                      _scaffoldKey.currentState?.openEndDrawer(),
+                SizedBox(
+                  width: 36,
+                  height: 48,
+                  child: IconButton(
+                    icon: const Icon(Icons.list),
+                    tooltip: '목차',
+                    padding: EdgeInsets.zero,
+                    onPressed: () =>
+                        _scaffoldKey.currentState?.openEndDrawer(),
+                  ),
                 ),
+              const SizedBox(width: 8),
             ],
           ),
           if (tc.barBorder != Colors.transparent)
@@ -1068,7 +1087,7 @@ class _ReaderStatusBar extends StatelessWidget {
             ? Border(top: BorderSide(color: borderColor, width: 1))
             : null,
       ),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
       child: SafeArea(
         top: false,
         child: Row(
