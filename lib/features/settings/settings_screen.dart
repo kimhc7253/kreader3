@@ -37,6 +37,9 @@ class SettingsScreen extends ConsumerWidget {
             const _SectionHeader(title: '글자 크기'),
             _FontSizeTile(current: settings.fontSize),
             const SizedBox(height: 24),
+            const _SectionHeader(title: '줄간격'),
+            _LineHeightTile(current: settings.lineHeight),
+            const SizedBox(height: 24),
             const _SectionHeader(title: '터치 조작'),
             _TapLayoutTile(current: settings.tapLayout),
           ],
@@ -162,6 +165,42 @@ class _FontSizeTile extends ConsumerWidget {
               label: '${current.round()}pt',
               onChanged: (v) =>
                   ref.read(settingsProvider.notifier).setFontSize(v),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LineHeightTile extends ConsumerWidget {
+  const _LineHeightTile({required this.current});
+  final double current;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('줄간격', style: TextStyle(fontSize: 12)),
+                Text(current.toStringAsFixed(1),
+                    style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
+            Slider(
+              value: current,
+              min: 1.0,
+              max: 2.5,
+              divisions: 15,
+              label: current.toStringAsFixed(1),
+              onChanged: (v) =>
+                  ref.read(settingsProvider.notifier).setLineHeight(v),
             ),
           ],
         ),

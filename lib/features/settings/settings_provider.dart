@@ -14,6 +14,7 @@ enum TapLayout {
 class AppSettings {
   const AppSettings({
     this.fontSize = 16.0,
+    this.lineHeight = 1.7,
     this.theme = AppTheme.light,
     this.brightness = 0.5,
     this.autoBrightness = false,
@@ -23,6 +24,10 @@ class AppSettings {
   });
 
   final double fontSize;
+
+  /// 줄간격 (1.0 ~ 2.5). 기본값 1.7.
+  final double lineHeight;
+
   final AppTheme theme;
 
   /// 수동 모드 화면 밝기 (0.0 ~ 1.0). 기본값 0.5.
@@ -42,6 +47,7 @@ class AppSettings {
 
   AppSettings copyWith({
     double? fontSize,
+    double? lineHeight,
     AppTheme? theme,
     double? brightness,
     bool? autoBrightness,
@@ -51,6 +57,7 @@ class AppSettings {
   }) {
     return AppSettings(
       fontSize: fontSize ?? this.fontSize,
+      lineHeight: lineHeight ?? this.lineHeight,
       theme: theme ?? this.theme,
       brightness: brightness ?? this.brightness,
       autoBrightness: autoBrightness ?? this.autoBrightness,
@@ -69,6 +76,7 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
   Future<AppSettings> build() async {
     final storage = ref.watch(storageServiceProvider);
     final fontSizeStr = await storage.getSetting('fontSize');
+    final lineHeightStr = await storage.getSetting('lineHeight');
     final themeStr = await storage.getSetting('theme');
     final brightnessStr = await storage.getSetting('brightness');
     final autoBrightnessStr = await storage.getSetting('autoBrightness');
@@ -78,6 +86,9 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
     return AppSettings(
       fontSize:
           fontSizeStr != null ? double.tryParse(fontSizeStr) ?? 16.0 : 16.0,
+      lineHeight: lineHeightStr != null
+          ? double.tryParse(lineHeightStr) ?? 1.7
+          : 1.7,
       theme: themeStr != null
           ? AppTheme.values.firstWhere((t) => t.name == themeStr,
               orElse: () => AppTheme.light)
@@ -101,6 +112,13 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
     await ref.read(storageServiceProvider).setSetting('fontSize', '$size');
     state = AsyncData((state.valueOrNull ?? const AppSettings())
         .copyWith(fontSize: size));
+  }
+
+  Future<void> setLineHeight(double height) async {
+    final clamped = height.clamp(1.0, 2.5);
+    await ref.read(storageServiceProvider).setSetting('lineHeight', '$clamped');
+    state = AsyncData((state.valueOrNull ?? const AppSettings())
+        .copyWith(lineHeight: clamped));
   }
 
   Future<void> setTheme(AppTheme theme) async {

@@ -62,6 +62,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       ItemPositionsListener.create();
   int _firstVisibleLine = 0;
   late double _fontSize;
+  late double _lineHeight;
   Timer? _saveDebounceTimer;
 
   // EPUB
@@ -87,6 +88,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     // 설정에서 fontSize, brightness, autoBrightness 초기화 (로드 전이면 기본값 사용)
     final settings = ref.read(settingsProvider).valueOrNull;
     _fontSize = settings?.fontSize ?? 16.0;
+    _lineHeight = settings?.lineHeight ?? 1.7;
     _brightness = settings?.brightness ?? 0.5;
     _autoBrightnessEnabled = settings?.autoBrightness ?? false;
     _brightnessOffset = settings?.brightnessOffset ?? 0.0;
@@ -381,7 +383,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     final positions = _itemPositionsListener.itemPositions.value;
     if (positions.isEmpty) return;
     final viewportH = MediaQuery.of(context).size.height;
-    final fontLineFrac = (_fontSize * 1.7 + 4) / viewportH;
+    final fontLineFrac = (_fontSize * _lineHeight + 4) / viewportH;
 
     const dur = Duration(milliseconds: 300);
     const curve = Curves.easeInOut;
@@ -442,7 +444,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                 child: Text(
                   line,
                   style: TextStyle(
-                      fontSize: _fontSize, height: 1.7, color: tc.textColor),
+                      fontSize: _fontSize, height: _lineHeight, color: tc.textColor),
                 ),
               );
       },
@@ -1007,6 +1009,27 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                   setModalState(() {});
                   setState(() => _fontSize = v);
                   ref.read(settingsProvider.notifier).setFontSize(v);
+                },
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('줄간격',
+                      style: TextStyle(fontWeight: FontWeight.bold)),
+                  Text(_lineHeight.toStringAsFixed(1)),
+                ],
+              ),
+              Slider(
+                value: _lineHeight,
+                min: 1.0,
+                max: 2.5,
+                divisions: 15,
+                label: _lineHeight.toStringAsFixed(1),
+                onChanged: (v) {
+                  setModalState(() {});
+                  setState(() => _lineHeight = v);
+                  ref.read(settingsProvider.notifier).setLineHeight(v);
                 },
               ),
             ],
