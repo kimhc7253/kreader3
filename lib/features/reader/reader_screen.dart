@@ -989,13 +989,19 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('글자 크기',
-                  style: TextStyle(fontWeight: FontWeight.bold)),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('글자 크기',
+                      style: TextStyle(fontWeight: FontWeight.bold)),
+                  Text('${_fontSize.round()}pt'),
+                ],
+              ),
               Slider(
                 value: _fontSize,
                 min: 12,
                 max: 32,
-                divisions: 10,
+                divisions: 20,
                 label: '${_fontSize.round()}pt',
                 onChanged: (v) {
                   setModalState(() {});

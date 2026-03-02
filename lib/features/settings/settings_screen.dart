@@ -158,7 +158,7 @@ class _FontSizeTile extends ConsumerWidget {
               value: current,
               min: 12,
               max: 32,
-              divisions: 10,
+              divisions: 20,
               label: '${current.round()}pt',
               onChanged: (v) =>
                   ref.read(settingsProvider.notifier).setFontSize(v),
