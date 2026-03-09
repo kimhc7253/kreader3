@@ -31,6 +31,25 @@ class StorageServiceImpl implements StorageService {
   }
 
   @override
+  Future<model.Book?> getBookByFilePath(String filePath) async {
+    final row = await (_db.select(_db.books)
+          ..where((t) => t.filePath.equals(filePath)))
+        .getSingleOrNull();
+    if (row == null) return null;
+    return _rowToBook(row);
+  }
+
+  @override
+  Future<void> updateBookFilePath(
+      String bookId, String newFilePath, String newTitle) async {
+    await (_db.update(_db.books)..where((t) => t.id.equals(bookId))).write(
+        BooksCompanion(
+            filePath: Value(newFilePath),
+            title: Value(newTitle),
+            updatedAt: Value(DateTime.now())));
+  }
+
+  @override
   Future<void> addBook(model.Book book) async {
     await _db.into(_db.books).insertOnConflictUpdate(BooksCompanion(
           id: Value(book.id),

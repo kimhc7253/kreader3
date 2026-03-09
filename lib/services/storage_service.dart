@@ -6,8 +6,10 @@ abstract class StorageService {
   // 서재
   Future<List<Book>> getBooks();
   Future<Book?> getBookById(String id);
+  Future<Book?> getBookByFilePath(String filePath);
   Future<void> addBook(Book book);
   Future<void> deleteBook(String bookId);
+  Future<void> updateBookFilePath(String bookId, String newFilePath, String newTitle);
 
   // 읽기 위치
   Future<ReadingPosition?> getPosition(String bookId);
