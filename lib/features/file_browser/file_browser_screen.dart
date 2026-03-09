@@ -130,14 +130,31 @@ class _FileBrowserScreenState extends ConsumerState<FileBrowserScreen> {
   bool _selectionMode = false;
   final Set<String> _selected = {};
 
+  static const String _lastPathKey = 'fileBrowserLastPath';
+
   @override
   void initState() {
     super.initState();
-    final start = widget._initialPath ??
-        (Directory('$_rootPath/Download').existsSync()
-            ? '$_rootPath/Download'
-            : _rootPath);
-    _loadDirectory(start);
+    if (widget._initialPath != null) {
+      _loadDirectory(widget._initialPath!);
+    } else {
+      _initPath();
+    }
+  }
+
+  Future<void> _initPath() async {
+    String? saved;
+    if (widget._mode == _BrowserMode.pick) {
+      saved = await ref.read(storageServiceProvider).getSetting(_lastPathKey);
+    }
+    if (saved != null && Directory(saved).existsSync()) {
+      _loadDirectory(saved);
+    } else {
+      final fallback = Directory('$_rootPath/Download').existsSync()
+          ? '$_rootPath/Download'
+          : _rootPath;
+      _loadDirectory(fallback);
+    }
   }
 
   void _loadDirectory(String path) {
@@ -170,6 +187,9 @@ class _FileBrowserScreenState extends ConsumerState<FileBrowserScreen> {
             .toList();
         _loading = false;
       });
+      if (widget._mode == _BrowserMode.pick) {
+        ref.read(storageServiceProvider).setSetting(_lastPathKey, path);
+      }
     } catch (_) {
       setState(() {
         _currentPath = path;
@@ -373,6 +393,52 @@ class _FileBrowserScreenState extends ConsumerState<FileBrowserScreen> {
     );
   }
 
+  /// /storage/emulated/0/foo/bar → [('/', root), ('foo', root/foo), ('bar', root/foo/bar)]
+  List<(String, String)> _breadcrumbSegments() {
+    final segments = <(String, String)>[('/', _rootPath)];
+    final relative = _currentPath.startsWith(_rootPath)
+        ? _currentPath.substring(_rootPath.length)
+        : _currentPath;
+    String cumPath = _rootPath;
+    for (final part in relative.split('/')) {
+      if (part.isEmpty) continue;
+      cumPath = '$cumPath/$part';
+      segments.add((part, cumPath));
+    }
+    return segments;
+  }
+
+  Widget _buildBreadcrumb(_FbColors sc) {
+    final segments = _breadcrumbSegments();
+    final accent = Theme.of(context).colorScheme.primary;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (int i = 0; i < segments.length; i++) ...[
+            if (i > 0)
+              Icon(Icons.chevron_right, size: 14, color: sc.subtitleColor),
+            GestureDetector(
+              onTap: i < segments.length - 1
+                  ? () => _loadDirectory(segments[i].$2)
+                  : null,
+              child: Text(
+                segments[i].$1,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: i == segments.length - 1 ? sc.titleColor : accent,
+                  fontWeight: i == segments.length - 1
+                      ? FontWeight.w600
+                      : FontWeight.normal,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   PreferredSizeWidget _buildNormalBar(_FbColors sc, bool isFolderSelect) {
     return AppBar(
       backgroundColor: sc.barBg,
@@ -386,11 +452,7 @@ class _FileBrowserScreenState extends ConsumerState<FileBrowserScreen> {
             isFolderSelect ? '이동할 폴더 선택' : '파일 브라우저',
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
           ),
-          Text(
-            _currentPath,
-            style: TextStyle(fontSize: 11, color: sc.subtitleColor),
-            overflow: TextOverflow.ellipsis,
-          ),
+          _buildBreadcrumb(sc),
         ],
       ),
       bottom: PreferredSize(
