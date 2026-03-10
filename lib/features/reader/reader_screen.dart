@@ -5,6 +5,8 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 
 import 'package:archive/archive_io.dart';
+import 'package:kreader/services/zip_name_decoder.dart';
+import 'package:path/path.dart' as p;
 import 'package:epub_view/epub_view.dart';
 // ignore: implementation_imports
 import 'package:epub_view/src/data/models/chapter.dart';
@@ -52,6 +54,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
 
   Book? _book;
+  String? _entryDisplayName;
   bool _controlsVisible = true;
   String? _loadError;
 
@@ -154,6 +157,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       await storage.setSetting('last_location', lastLocation);
 
       if (book.fileType == FileType.zip && widget.entryPath != null) {
+        // ZIP 내 파일명 디코딩 (CP949 등 non-UTF-8 대응)
+        final decoded = await decodeZipEntryName(p.basename(widget.entryPath!));
+        final displayName = p.basenameWithoutExtension(decoded);
+        if (mounted) setState(() => _entryDisplayName = displayName);
+
         // ZIP 내 파일 → 백그라운드에서 bytes 추출 후 처리
         final entryName = widget.entryPath!;
         final bytes = await compute(
@@ -485,7 +493,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
             toolbarHeight: 48,
             titleSpacing: 0,
             leadingWidth: 40,
-            title: Text(_book!.title, style: const TextStyle(fontSize: 17)),
+            title: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Text(
+                _entryDisplayName ?? _book!.title,
+                style: const TextStyle(fontSize: 17),
+              ),
+            ),
             actions: [
               if (_hasSensor)
                 SizedBox(
