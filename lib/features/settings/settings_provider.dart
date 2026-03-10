@@ -11,6 +11,16 @@ enum TapLayout {
   topBottom,
 }
 
+/// 리더 화면 방향 고정
+enum ReaderOrientation {
+  /// 자동 회전 (기본값)
+  auto,
+  /// 세로 고정
+  portrait,
+  /// 가로 고정
+  landscape,
+}
+
 class AppSettings {
   const AppSettings({
     this.fontSize = 16.0,
@@ -21,6 +31,7 @@ class AppSettings {
     this.brightnessOffset = 0.0,
     this.fullScreen = false,
     this.tapLayout = TapLayout.leftRight,
+    this.readerOrientation = ReaderOrientation.auto,
   });
 
   final double fontSize;
@@ -45,6 +56,9 @@ class AppSettings {
   /// 페이지 넘기기 터치 영역 배치. 기본값 leftRight.
   final TapLayout tapLayout;
 
+  /// 리더 화면 방향 고정. 기본값 auto.
+  final ReaderOrientation readerOrientation;
+
   AppSettings copyWith({
     double? fontSize,
     double? lineHeight,
@@ -54,6 +68,7 @@ class AppSettings {
     double? brightnessOffset,
     bool? fullScreen,
     TapLayout? tapLayout,
+    ReaderOrientation? readerOrientation,
   }) {
     return AppSettings(
       fontSize: fontSize ?? this.fontSize,
@@ -64,6 +79,7 @@ class AppSettings {
       brightnessOffset: brightnessOffset ?? this.brightnessOffset,
       fullScreen: fullScreen ?? this.fullScreen,
       tapLayout: tapLayout ?? this.tapLayout,
+      readerOrientation: readerOrientation ?? this.readerOrientation,
     );
   }
 }
@@ -83,6 +99,7 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
     final brightnessOffsetStr = await storage.getSetting('brightnessOffset');
     final fullScreenStr = await storage.getSetting('fullScreen');
     final tapLayoutStr = await storage.getSetting('tapLayout');
+    final readerOrientationStr = await storage.getSetting('readerOrientation');
     return AppSettings(
       fontSize:
           fontSizeStr != null ? double.tryParse(fontSizeStr) ?? 16.0 : 16.0,
@@ -105,6 +122,11 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
           ? TapLayout.values.firstWhere((t) => t.name == tapLayoutStr,
               orElse: () => TapLayout.leftRight)
           : TapLayout.leftRight,
+      readerOrientation: readerOrientationStr != null
+          ? ReaderOrientation.values.firstWhere(
+              (t) => t.name == readerOrientationStr,
+              orElse: () => ReaderOrientation.auto)
+          : ReaderOrientation.auto,
     );
   }
 
@@ -167,5 +189,13 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
         .setSetting('tapLayout', layout.name);
     state = AsyncData((state.valueOrNull ?? const AppSettings())
         .copyWith(tapLayout: layout));
+  }
+
+  Future<void> setReaderOrientation(ReaderOrientation orientation) async {
+    await ref
+        .read(storageServiceProvider)
+        .setSetting('readerOrientation', orientation.name);
+    state = AsyncData((state.valueOrNull ?? const AppSettings())
+        .copyWith(readerOrientation: orientation));
   }
 }

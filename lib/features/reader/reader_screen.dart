@@ -93,6 +93,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     _autoBrightnessEnabled = settings?.autoBrightness ?? false;
     _brightnessOffset = settings?.brightnessOffset ?? 0.0;
     _applyFullScreenMode(settings?.fullScreen ?? false);
+    _applyOrientation(settings?.readerOrientation ?? ReaderOrientation.auto);
     _initAutoBrightness();
     _loadBook();
   }
@@ -102,6 +103,23 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     } else {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
+  }
+
+  void _applyOrientation(ReaderOrientation orientation) {
+    switch (orientation) {
+      case ReaderOrientation.portrait:
+        SystemChrome.setPreferredOrientations([
+          DeviceOrientation.portraitUp,
+          DeviceOrientation.portraitDown,
+        ]);
+      case ReaderOrientation.landscape:
+        SystemChrome.setPreferredOrientations([
+          DeviceOrientation.landscapeLeft,
+          DeviceOrientation.landscapeRight,
+        ]);
+      case ReaderOrientation.auto:
+        SystemChrome.setPreferredOrientations([]);
     }
   }
 
@@ -255,18 +273,22 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     _itemPositionsListener.itemPositions.removeListener(_onItemPositionsChanged);
     _epubController?.dispose();
     ScreenBrightness().resetScreenBrightness();
-    // 전체화면 해제: 다른 화면에서 OS 바가 복원되도록
+    // 전체화면·방향 해제: 다른 화면에서 복원되도록
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    SystemChrome.setPreferredOrientations([]);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    // 전체화면 설정 변경 감지
+    // 전체화면·방향 설정 변경 감지
     ref.listen<AsyncValue<AppSettings>>(settingsProvider, (prev, next) {
       final prevFs = prev?.valueOrNull?.fullScreen ?? false;
       final nextFs = next.valueOrNull?.fullScreen ?? false;
       if (prevFs != nextFs) _applyFullScreenMode(nextFs);
+      final prevOr = prev?.valueOrNull?.readerOrientation ?? ReaderOrientation.auto;
+      final nextOr = next.valueOrNull?.readerOrientation ?? ReaderOrientation.auto;
+      if (prevOr != nextOr) _applyOrientation(nextOr);
     });
 
     final fullScreen =

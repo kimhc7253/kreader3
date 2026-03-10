@@ -40,6 +40,9 @@ class SettingsScreen extends ConsumerWidget {
             const _SectionHeader(title: '줄간격'),
             _LineHeightTile(current: settings.lineHeight),
             const SizedBox(height: 24),
+            const _SectionHeader(title: '화면 방향'),
+            _OrientationTile(current: settings.readerOrientation),
+            const SizedBox(height: 24),
             const _SectionHeader(title: '터치 조작'),
             _TapLayoutTile(current: settings.tapLayout),
           ],
@@ -204,6 +207,40 @@ class _LineHeightTile extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _OrientationTile extends ConsumerWidget {
+  const _OrientationTile({required this.current});
+  final ReaderOrientation current;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: SegmentedButton<ReaderOrientation>(
+        segments: const [
+          ButtonSegment(
+            value: ReaderOrientation.auto,
+            label: Text('자동'),
+            icon: Icon(Icons.screen_rotation),
+          ),
+          ButtonSegment(
+            value: ReaderOrientation.portrait,
+            label: Text('세로'),
+            icon: Icon(Icons.stay_current_portrait),
+          ),
+          ButtonSegment(
+            value: ReaderOrientation.landscape,
+            label: Text('가로'),
+            icon: Icon(Icons.stay_current_landscape),
+          ),
+        ],
+        selected: {current},
+        onSelectionChanged: (s) =>
+            ref.read(settingsProvider.notifier).setReaderOrientation(s.first),
       ),
     );
   }
