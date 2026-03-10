@@ -25,14 +25,15 @@ class Books extends Table {
 
 class ReadingPositions extends Table {
   TextColumn get bookId => text().references(Books, #id)();
-  TextColumn get entryPath => text().nullable()();
+  // '' = 단일 파일, non-empty = ZIP 내부 경로. PK에 포함되므로 non-nullable.
+  TextColumn get entryPath => text().withDefault(const Constant(''))();
   IntColumn get byteOffset => integer().withDefault(const Constant(0))();
   TextColumn get cfi => text().nullable()();
   RealColumn get progressPercent => real().withDefault(const Constant(0.0))();
   DateTimeColumn get savedAt => dateTime()();
 
   @override
-  Set<Column<Object>> get primaryKey => {bookId};
+  Set<Column<Object>> get primaryKey => {bookId, entryPath};
 }
 
 class RecentEntries extends Table {
@@ -60,7 +61,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -68,6 +69,11 @@ class AppDatabase extends _$AppDatabase {
         onUpgrade: (m, from, to) async {
           if (from < 2) {
             await m.addColumn(books, books.inLibrary);
+          }
+          if (from < 3) {
+            // PK가 {bookId} → {bookId, entryPath}로 변경되어 테이블 재생성
+            await m.drop(readingPositions);
+            await m.createTable(readingPositions);
           }
         },
       );

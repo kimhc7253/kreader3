@@ -12,7 +12,7 @@ abstract class StorageService {
   Future<void> updateBookFilePath(String bookId, String newFilePath, String newTitle);
 
   // 읽기 위치
-  Future<ReadingPosition?> getPosition(String bookId);
+  Future<ReadingPosition?> getPosition(String bookId, {String? entryPath});
   Future<void> savePosition(ReadingPosition position);
 
   // Recent

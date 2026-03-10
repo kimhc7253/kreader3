@@ -144,7 +144,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       if (book == null) throw Exception('책을 찾을 수 없습니다.');
       setState(() => _book = book);
 
-      final pos = await storage.getPosition(widget.bookId);
+      final pos = await storage.getPosition(widget.bookId, entryPath: widget.entryPath);
       await storage.recordOpen(widget.bookId, entryPath: widget.entryPath);
       ref.invalidate(recentProvider);
 

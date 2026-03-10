@@ -71,14 +71,16 @@ class StorageServiceImpl implements StorageService {
   // ── 읽기 위치 ────────────────────────────────────────
 
   @override
-  Future<model.ReadingPosition?> getPosition(String bookId) async {
+  Future<model.ReadingPosition?> getPosition(String bookId,
+      {String? entryPath}) async {
+    final ep = entryPath ?? '';
     final row = await (_db.select(_db.readingPositions)
-          ..where((t) => t.bookId.equals(bookId)))
+          ..where((t) => t.bookId.equals(bookId) & t.entryPath.equals(ep)))
         .getSingleOrNull();
     if (row == null) return null;
     return model.ReadingPosition(
       bookId: row.bookId,
-      entryPath: row.entryPath,
+      entryPath: row.entryPath.isEmpty ? null : row.entryPath,
       byteOffset: row.byteOffset,
       cfi: row.cfi,
       progressPercent: row.progressPercent,
@@ -91,7 +93,7 @@ class StorageServiceImpl implements StorageService {
     await _db.into(_db.readingPositions).insertOnConflictUpdate(
           ReadingPositionsCompanion(
             bookId: Value(position.bookId),
-            entryPath: Value(position.entryPath),
+            entryPath: Value(position.entryPath ?? ''),
             byteOffset: Value(position.byteOffset),
             cfi: Value(position.cfi),
             progressPercent: Value(position.progressPercent),
@@ -117,7 +119,7 @@ class StorageServiceImpl implements StorageService {
     for (final row in rows) {
       final book = bookMap[row.bookId];
       if (book == null) continue; // book 레코드 자체가 없으면 skip
-      final pos = await getPosition(row.bookId) ??
+      final pos = await getPosition(row.bookId, entryPath: row.entryPath) ??
           model.ReadingPosition(
             bookId: row.bookId,
             entryPath: row.entryPath,
@@ -137,13 +139,9 @@ class StorageServiceImpl implements StorageService {
 
   @override
   Future<void> recordOpen(String bookId, {String? entryPath}) async {
-    // 기존 동일 bookId+entryPath 항목 제거 후 새로 삽입
+    // 동일 bookId 항목 전체 제거 후 새로 삽입 (ZIP 내부 파일별로 항목이 쌓이지 않도록)
     await (_db.delete(_db.recentEntries)
-          ..where((t) =>
-              t.bookId.equals(bookId) &
-              (entryPath == null
-                  ? t.entryPath.isNull()
-                  : t.entryPath.equals(entryPath))))
+          ..where((t) => t.bookId.equals(bookId)))
         .go();
     await _db.into(_db.recentEntries).insert(RecentEntriesCompanion(
           id: Value(_uuid.v4()),

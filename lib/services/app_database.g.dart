@@ -539,9 +539,10 @@ class $ReadingPositionsTable extends ReadingPositions
   late final GeneratedColumn<String> entryPath = GeneratedColumn<String>(
     'entry_path',
     aliasedName,
-    true,
+    false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
+    defaultValue: const Constant(''),
   );
   static const VerificationMeta _byteOffsetMeta = const VerificationMeta(
     'byteOffset',
@@ -655,7 +656,7 @@ class $ReadingPositionsTable extends ReadingPositions
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {bookId};
+  Set<GeneratedColumn> get $primaryKey => {bookId, entryPath};
   @override
   ReadingPosition map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
@@ -667,7 +668,7 @@ class $ReadingPositionsTable extends ReadingPositions
       entryPath: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}entry_path'],
-      ),
+      )!,
       byteOffset: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}byte_offset'],
@@ -695,14 +696,14 @@ class $ReadingPositionsTable extends ReadingPositions
 
 class ReadingPosition extends DataClass implements Insertable<ReadingPosition> {
   final String bookId;
-  final String? entryPath;
+  final String entryPath;
   final int byteOffset;
   final String? cfi;
   final double progressPercent;
   final DateTime savedAt;
   const ReadingPosition({
     required this.bookId,
-    this.entryPath,
+    required this.entryPath,
     required this.byteOffset,
     this.cfi,
     required this.progressPercent,
@@ -712,9 +713,7 @@ class ReadingPosition extends DataClass implements Insertable<ReadingPosition> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['book_id'] = Variable<String>(bookId);
-    if (!nullToAbsent || entryPath != null) {
-      map['entry_path'] = Variable<String>(entryPath);
-    }
+    map['entry_path'] = Variable<String>(entryPath);
     map['byte_offset'] = Variable<int>(byteOffset);
     if (!nullToAbsent || cfi != null) {
       map['cfi'] = Variable<String>(cfi);
@@ -727,9 +726,7 @@ class ReadingPosition extends DataClass implements Insertable<ReadingPosition> {
   ReadingPositionsCompanion toCompanion(bool nullToAbsent) {
     return ReadingPositionsCompanion(
       bookId: Value(bookId),
-      entryPath: entryPath == null && nullToAbsent
-          ? const Value.absent()
-          : Value(entryPath),
+      entryPath: Value(entryPath),
       byteOffset: Value(byteOffset),
       cfi: cfi == null && nullToAbsent ? const Value.absent() : Value(cfi),
       progressPercent: Value(progressPercent),
@@ -744,7 +741,7 @@ class ReadingPosition extends DataClass implements Insertable<ReadingPosition> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return ReadingPosition(
       bookId: serializer.fromJson<String>(json['bookId']),
-      entryPath: serializer.fromJson<String?>(json['entryPath']),
+      entryPath: serializer.fromJson<String>(json['entryPath']),
       byteOffset: serializer.fromJson<int>(json['byteOffset']),
       cfi: serializer.fromJson<String?>(json['cfi']),
       progressPercent: serializer.fromJson<double>(json['progressPercent']),
@@ -756,7 +753,7 @@ class ReadingPosition extends DataClass implements Insertable<ReadingPosition> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'bookId': serializer.toJson<String>(bookId),
-      'entryPath': serializer.toJson<String?>(entryPath),
+      'entryPath': serializer.toJson<String>(entryPath),
       'byteOffset': serializer.toJson<int>(byteOffset),
       'cfi': serializer.toJson<String?>(cfi),
       'progressPercent': serializer.toJson<double>(progressPercent),
@@ -766,14 +763,14 @@ class ReadingPosition extends DataClass implements Insertable<ReadingPosition> {
 
   ReadingPosition copyWith({
     String? bookId,
-    Value<String?> entryPath = const Value.absent(),
+    String? entryPath,
     int? byteOffset,
     Value<String?> cfi = const Value.absent(),
     double? progressPercent,
     DateTime? savedAt,
   }) => ReadingPosition(
     bookId: bookId ?? this.bookId,
-    entryPath: entryPath.present ? entryPath.value : this.entryPath,
+    entryPath: entryPath ?? this.entryPath,
     byteOffset: byteOffset ?? this.byteOffset,
     cfi: cfi.present ? cfi.value : this.cfi,
     progressPercent: progressPercent ?? this.progressPercent,
@@ -824,7 +821,7 @@ class ReadingPosition extends DataClass implements Insertable<ReadingPosition> {
 
 class ReadingPositionsCompanion extends UpdateCompanion<ReadingPosition> {
   final Value<String> bookId;
-  final Value<String?> entryPath;
+  final Value<String> entryPath;
   final Value<int> byteOffset;
   final Value<String?> cfi;
   final Value<double> progressPercent;
@@ -871,7 +868,7 @@ class ReadingPositionsCompanion extends UpdateCompanion<ReadingPosition> {
 
   ReadingPositionsCompanion copyWith({
     Value<String>? bookId,
-    Value<String?>? entryPath,
+    Value<String>? entryPath,
     Value<int>? byteOffset,
     Value<String?>? cfi,
     Value<double>? progressPercent,
@@ -1935,7 +1932,7 @@ typedef $$BooksTableProcessedTableManager =
 typedef $$ReadingPositionsTableCreateCompanionBuilder =
     ReadingPositionsCompanion Function({
       required String bookId,
-      Value<String?> entryPath,
+      Value<String> entryPath,
       Value<int> byteOffset,
       Value<String?> cfi,
       Value<double> progressPercent,
@@ -1945,7 +1942,7 @@ typedef $$ReadingPositionsTableCreateCompanionBuilder =
 typedef $$ReadingPositionsTableUpdateCompanionBuilder =
     ReadingPositionsCompanion Function({
       Value<String> bookId,
-      Value<String?> entryPath,
+      Value<String> entryPath,
       Value<int> byteOffset,
       Value<String?> cfi,
       Value<double> progressPercent,
@@ -2180,7 +2177,7 @@ class $$ReadingPositionsTableTableManager
           updateCompanionCallback:
               ({
                 Value<String> bookId = const Value.absent(),
-                Value<String?> entryPath = const Value.absent(),
+                Value<String> entryPath = const Value.absent(),
                 Value<int> byteOffset = const Value.absent(),
                 Value<String?> cfi = const Value.absent(),
                 Value<double> progressPercent = const Value.absent(),
@@ -2198,7 +2195,7 @@ class $$ReadingPositionsTableTableManager
           createCompanionCallback:
               ({
                 required String bookId,
-                Value<String?> entryPath = const Value.absent(),
+                Value<String> entryPath = const Value.absent(),
                 Value<int> byteOffset = const Value.absent(),
                 Value<String?> cfi = const Value.absent(),
                 Value<double> progressPercent = const Value.absent(),
