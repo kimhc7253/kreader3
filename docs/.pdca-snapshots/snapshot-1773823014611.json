@@ -1,0 +1,37 @@
+{
+  "timestamp": "2026-03-18T08:36:54.609Z",
+  "reason": "compaction",
+  "status": {
+    "version": "2.0",
+    "lastUpdated": "2026-02-13T00:10:00.000Z",
+    "activeFeatures": [
+      "ebook-reader"
+    ],
+    "primaryFeature": "ebook-reader",
+    "features": {
+      "ebook-reader": {
+        "phase": "plan",
+        "matchRate": null,
+        "iterationCount": 0,
+        "startedAt": "2026-02-13T00:10:00.000Z"
+      }
+    },
+    "pipeline": {
+      "currentPhase": 1,
+      "level": "Dynamic",
+      "phaseHistory": []
+    },
+    "session": {
+      "startedAt": "2026-02-13T00:03:54.206Z",
+      "onboardingCompleted": false,
+      "lastActivity": "2026-02-13T00:10:00.000Z"
+    },
+    "history": [
+      {
+        "action": "plan_created",
+        "feature": "ebook-reader",
+        "timestamp": "2026-02-13T00:10:00.000Z"
+      }
+    ]
+  }
+}

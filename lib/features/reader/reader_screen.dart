@@ -593,14 +593,38 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
             toolbarHeight: 48,
             titleSpacing: 0,
             leadingWidth: 40,
-            title: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Text(
-                _entryDisplayName ?? _book!.title,
-                style: const TextStyle(fontSize: 17),
-              ),
+            title: Stack(
+              children: [
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 24),
+                    child: Text(
+                      _entryDisplayName ?? _book!.title,
+                      style: const TextStyle(fontSize: 17),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: 0,
+                  top: 0,
+                  bottom: 0,
+                  child: Container(
+                    width: 24,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          tc.barBg.withValues(alpha: 0),
+                          tc.barBg,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
             actions: [
+              const SizedBox(width: 8),
               if (_hasSensor)
                 SizedBox(
                   width: 36,
