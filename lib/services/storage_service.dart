@@ -8,6 +8,7 @@ abstract class StorageService {
   Future<Book?> getBookById(String id);
   Future<Book?> getBookByFilePath(String filePath);
   Future<void> addBook(Book book);
+  Future<void> addBookWithoutLibrary(Book book);
   Future<void> deleteBook(String bookId);
   Future<void> updateBookFilePath(String bookId, String newFilePath, String newTitle);
 

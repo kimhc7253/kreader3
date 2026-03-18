@@ -1,10 +1,10 @@
 {
-  "sessionCount": 11,
+  "sessionCount": 18,
   "lastSession": {
-    "startedAt": "2026-03-01T07:47:59.835Z",
+    "startedAt": "2026-03-18T08:37:59.371Z",
     "platform": "claude",
     "level": "Starter"
   },
-  "currentFeature": "eye-tracking-scroll",
+  "currentFeature": "auto-scroll",
   "phase": "do"
 }

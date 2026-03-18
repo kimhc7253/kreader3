@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kreader/features/archive/archive_browser_screen.dart';
+import 'package:kreader/features/file_browser/files_tab_screen.dart';
 import 'package:kreader/features/library/library_provider.dart';
 import 'package:kreader/features/library/library_screen.dart';
 import 'package:kreader/features/reader/reader_screen.dart';
@@ -14,6 +15,10 @@ GoRouter buildRouter(String initialLocation) => GoRouter(
     ShellRoute(
       builder: (context, state, child) => MainScaffold(child: child),
       routes: [
+        GoRoute(
+          path: '/files',
+          builder: (context, state) => const FilesTabScreen(),
+        ),
         GoRoute(
           path: '/library',
           builder: (context, state) => const LibraryScreen(),
@@ -52,8 +57,9 @@ class MainScaffold extends ConsumerWidget {
   int _locationToIndex(BuildContext context) {
     final location = GoRouterState.of(context).uri.path;
     if (location.startsWith('/recent')) return 1;
-    if (location.startsWith('/settings')) return 2;
-    return 0;
+    if (location.startsWith('/library')) return 2;
+    if (location.startsWith('/settings')) return 3;
+    return 0; // /files
   }
 
   @override
@@ -63,14 +69,15 @@ class MainScaffold extends ConsumerWidget {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _locationToIndex(context),
         onDestinationSelected: (index) {
-          final paths = ['/library', '/recent', '/settings'];
+          final paths = ['/files', '/recent', '/library', '/settings'];
           final path = paths[index];
           context.go(path);
           ref.read(storageServiceProvider).setSetting('last_location', path);
         },
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.book), label: '서재'),
+          NavigationDestination(icon: Icon(Icons.folder_open), label: 'Files'),
           NavigationDestination(icon: Icon(Icons.history), label: '최근'),
+          NavigationDestination(icon: Icon(Icons.book), label: '서재'),
           NavigationDestination(icon: Icon(Icons.settings), label: '설정'),
         ],
       ),

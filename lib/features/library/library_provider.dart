@@ -74,6 +74,26 @@ class LibraryNotifier extends AsyncNotifier<List<Book>> {
     return book;
   }
 
+  Future<Book> getOrCreateBookForReading(String path) async {
+    final storage = ref.read(storageServiceProvider);
+    final existing = await storage.getBookByFilePath(path);
+    if (existing != null) return existing;
+    final fileService = ref.read(fileServiceProvider);
+    final fileType = fileService.detectFileType(path);
+    final title = p.basenameWithoutExtension(path);
+    final now = DateTime.now();
+    final book = Book(
+      id: const Uuid().v4(),
+      title: title,
+      filePath: path,
+      fileType: fileType,
+      addedAt: now,
+      updatedAt: now,
+    );
+    await storage.addBookWithoutLibrary(book);
+    return book;
+  }
+
   Future<void> deleteBook(String bookId) async {
     await ref.read(storageServiceProvider).deleteBook(bookId);
     ref.invalidateSelf();

@@ -77,6 +77,28 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   bool _showBrightnessIndicator = false;
   Timer? _brightnessIndicatorTimer;
 
+  // 자동 스크롤
+  static const double _scrollSpeedMin = 5.0;
+  static const double _scrollSpeedMax = 200.0;
+  static const double _scrollSpeedDefault = 30.0;
+  static const double _scrollSpeedSlowMax = 25.0;
+  static const double _scrollSpeedNormalMax = 60.0;
+  static const double _scrollDragSensitivity = 0.5;
+  static const Duration _scrollAnimDuration = Duration(milliseconds: 1500);
+  static const double _scrollAnimMultiplier = 1.5; // offset = speed * multiplier
+
+  bool _autoScrollEnabled = false;
+  double _autoScrollSpeed = _scrollSpeedDefault;
+  int _scrollGeneration = 0; // 중복 체인 방지용
+  final ScrollOffsetController _scrollOffsetController = ScrollOffsetController();
+  bool _showSpeedIndicator = false;
+  Timer? _speedIndicatorTimer;
+  bool _manualScrolling = false;
+  Timer? _manualScrollResumeTimer;
+  // 드래그 방향 감지 (none / horizontal / vertical)
+  _DragDir _dragDir = _DragDir.none;
+  Offset _dragStart = Offset.zero;
+
   // 자동 밝기
   bool _autoBrightnessEnabled = false;
   bool _hasSensor = false;
@@ -95,6 +117,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     _brightness = settings?.brightness ?? 0.5;
     _autoBrightnessEnabled = settings?.autoBrightness ?? false;
     _brightnessOffset = settings?.brightnessOffset ?? 0.0;
+    _autoScrollSpeed = settings?.autoScrollSpeed ?? _scrollSpeedDefault;
     _applyFullScreenMode(settings?.fullScreen ?? false);
     _applyOrientation(settings?.readerOrientation ?? ReaderOrientation.auto);
     _initAutoBrightness();
@@ -273,6 +296,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
   @override
   void dispose() {
+    _scrollGeneration++; // 재귀 Future 체인 명시적 종료
+    _speedIndicatorTimer?.cancel();
+    _manualScrollResumeTimer?.cancel();
     _saveDebounceTimer?.cancel();
     _epubSaveDebounceTimer?.cancel();
     _brightnessIndicatorTimer?.cancel();
@@ -327,6 +353,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
     Widget body = GestureDetector(
       onTapUp: (details) {
+        // 자동 스크롤 중 터치 → 일시정지 + 팝업
+        if (_autoScrollEnabled) {
+          _stopAutoScroll();
+          _showAutoScrollPauseDialog();
+          return;
+        }
         final size = MediaQuery.of(context).size;
         if (tapLayout == TapLayout.leftRight) {
           if (_txtLines != null) {
@@ -353,17 +385,83 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
         }
         setState(() => _controlsVisible = !_controlsVisible);
       },
-      child: Stack(
-        children: [
-          _buildReader(tc),
-          if (_controlsVisible) _buildTopBar(context, tc),
-          if (_controlsVisible)
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              child: _buildBottomBar(tc),
-            ),
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: _autoScrollEnabled
+            ? (e) {
+                _dragDir = _DragDir.none;
+                _dragStart = e.position;
+              }
+            : null,
+        onPointerMove: _autoScrollEnabled
+            ? (e) {
+                if (_dragDir == _DragDir.none) {
+                  final d = e.position - _dragStart;
+                  if (d.distance < 8) return;
+                  _dragDir = d.dx.abs() >= d.dy.abs()
+                      ? _DragDir.horizontal
+                      : _DragDir.vertical;
+                  if (_dragDir == _DragDir.vertical && !_manualScrolling) {
+                    // 수직 드래그 감지 → 자동 스크롤 일시정지
+                    _manualScrolling = true;
+                    _scrollGeneration++;
+                    _scrollOffsetController.animateScroll(
+                        offset: 0, duration: Duration.zero);
+                    _manualScrollResumeTimer?.cancel();
+                  }
+                }
+                if (_dragDir == _DragDir.horizontal) {
+                  final newSpeed =
+                      (_autoScrollSpeed + e.delta.dx * _scrollDragSensitivity).clamp(_scrollSpeedMin, _scrollSpeedMax);
+                  if ((newSpeed - _autoScrollSpeed).abs() > 0.1) {
+                    setState(() {
+                      _autoScrollSpeed = newSpeed;
+                      _showSpeedIndicator = true;
+                    });
+                    _speedIndicatorTimer?.cancel();
+                  }
+                }
+              }
+            : null,
+        onPointerUp: _autoScrollEnabled
+            ? (_) {
+                if (_dragDir == _DragDir.horizontal) {
+                  ref
+                      .read(settingsProvider.notifier)
+                      .setAutoScrollSpeed(_autoScrollSpeed);
+                  _startAutoScroll();
+                  _speedIndicatorTimer?.cancel();
+                  _speedIndicatorTimer =
+                      Timer(_scrollAnimDuration, () {
+                    if (mounted) setState(() => _showSpeedIndicator = false);
+                  });
+                } else if (_dragDir == _DragDir.vertical) {
+                  // 수동 스크롤 끝 → fling 완료 후 자동 스크롤 재개
+                  _manualScrollResumeTimer?.cancel();
+                  _manualScrollResumeTimer =
+                      Timer(const Duration(milliseconds: 800), () {
+                    if (mounted && _autoScrollEnabled && _manualScrolling) {
+                      _manualScrolling = false;
+                      _startAutoScroll();
+                    }
+                  });
+                }
+                _dragDir = _DragDir.none;
+              }
+            : null,
+        child: Stack(
+          children: [
+            _buildReader(tc),
+            if (_controlsVisible) _buildTopBar(context, tc),
+            if (_controlsVisible)
+              Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                child: _buildBottomBar(tc),
+              ),
+            // 자동 스크롤 속도 인디케이터
+            if (_showSpeedIndicator) _buildSpeedIndicator(tc),
           // 왼쪽 가장자리: 위아래 드래그로 밝기 조절
           Positioned(
             top: 0,
@@ -391,9 +489,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                 ),
               ),
             ),
-        ],
-      ),
-    );
+          ],
+        ),   // Stack
+      ),     // Listener
+    );       // GestureDetector
 
     // 전체화면 OFF: SafeArea로 OS 영역 회피
     if (!fullScreen) {
@@ -463,6 +562,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     return ScrollablePositionedList.builder(
       itemScrollController: _itemScrollController,
       itemPositionsListener: _itemPositionsListener,
+      scrollOffsetController: _scrollOffsetController,
       padding: const EdgeInsets.fromLTRB(20, 80, 20, 80),
       itemCount: lines.length,
       itemBuilder: (context, i) {
@@ -514,6 +614,29 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                     tooltip: _autoBrightnessEnabled ? '자동 밝기 ON' : '자동 밝기 OFF',
                     padding: EdgeInsets.zero,
                     onPressed: _toggleAutoMode,
+                  ),
+                ),
+              if (_txtLines != null)
+                SizedBox(
+                  width: 36,
+                  height: 48,
+                  child: IconButton(
+                    icon: Icon(
+                      _autoScrollEnabled
+                          ? Icons.pause_circle_outline
+                          : Icons.play_circle_outline,
+                      color: _autoScrollEnabled ? tc.progressColor : null,
+                    ),
+                    tooltip: _autoScrollEnabled ? '자동 스크롤 중지' : '자동 스크롤',
+                    padding: EdgeInsets.zero,
+                    onPressed: () {
+                      if (_autoScrollEnabled) {
+                        _stopAutoScroll();
+                      } else {
+                        _showAutoScrollSpeedSheet();
+                      }
+                    },
+                    onLongPress: _showAutoScrollSpeedSheet,
                   ),
                 ),
               if (_txtLines != null)
@@ -743,6 +866,250 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     } else {
       ref.read(settingsProvider.notifier).setBrightness(_brightness);
     }
+  }
+
+  // ── 자동 스크롤 ────────────────────────────────────
+
+  void _startAutoScroll() {
+    if (_txtLines == null) return; // EPUB 등 미지원 형식 방어
+    if (!mounted) return;
+    final generation = ++_scrollGeneration; // 이전 체인 무효화
+    setState(() {
+      _autoScrollEnabled = true;
+      _controlsVisible = false;
+    });
+
+    // animateScroll Future 완료 후 재귀 호출 — 겹침 없는 연속 스크롤
+    void scroll() {
+      if (!mounted || !_autoScrollEnabled || _scrollGeneration != generation) return;
+      final positions = _itemPositionsListener.itemPositions.value;
+      if (positions.isNotEmpty) {
+        final first = positions.map((p) => p.index).reduce(min);
+        if (first >= _txtLines!.length - 1) {
+          _stopAutoScroll();
+          return;
+        }
+      }
+      _scrollOffsetController
+          .animateScroll(
+            offset: _autoScrollSpeed * _scrollAnimMultiplier,
+            duration: _scrollAnimDuration,
+            curve: Curves.linear,
+          )
+          .then((_) => scroll());
+    }
+
+    scroll();
+  }
+
+  void _stopAutoScroll() {
+    _manualScrollResumeTimer?.cancel();
+    _manualScrolling = false;
+    // 진행 중인 애니메이션 즉시 중단
+    _scrollOffsetController.animateScroll(
+        offset: 0, duration: Duration.zero);
+    if (mounted) setState(() => _autoScrollEnabled = false);
+  }
+
+  void _showAutoScrollPauseDialog() {
+    final tc = _readerThemeColors(
+        ref.read(settingsProvider).valueOrNull?.theme ?? AppTheme.light);
+    bool stoppedByUser = false;
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: tc.sheetBg,
+        title: Text('자동 스크롤 일시정지',
+            style: TextStyle(color: tc.barFg, fontSize: 16)),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          TextButton(
+            child: const Text('자동 스크롤 중지',
+                style: TextStyle(color: Colors.red, fontSize: 15)),
+            onPressed: () {
+              stoppedByUser = true;
+              Navigator.pop(ctx);
+            },
+          ),
+        ],
+      ),
+    ).then((_) {
+      // 버튼 외 영역 탭으로 닫힌 경우 → 자동 스크롤 재개
+      if (!stoppedByUser && mounted) {
+        _startAutoScroll();
+      }
+    });
+  }
+
+  Widget _buildSpeedIndicator(_ReaderThemeColors tc) {
+    final speed = _autoScrollSpeed;
+    final ratio = (speed - _scrollSpeedMin) / (_scrollSpeedMax - _scrollSpeedMin);
+    final label = speed <= _scrollSpeedSlowMax
+        ? '느림'
+        : speed <= _scrollSpeedNormalMax
+            ? '보통'
+            : '빠름';
+
+    return Positioned(
+      left: 24,
+      right: 24,
+      bottom: 80,
+      child: IgnorePointer(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          decoration: BoxDecoration(
+            color: tc.sheetBg.withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('자동 스크롤 속도',
+                      style: TextStyle(
+                          fontSize: 13,
+                          color: tc.barFg.withValues(alpha: 0.7))),
+                  Text('$label  ${speed.round()} px/s',
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: tc.progressColor)),
+                ],
+              ),
+              const SizedBox(height: 10),
+              // 슬라이더 바
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: ratio,
+                  minHeight: 6,
+                  backgroundColor: tc.barFg.withValues(alpha: 0.15),
+                  valueColor:
+                      AlwaysStoppedAnimation<Color>(tc.progressColor),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('5', style: TextStyle(fontSize: 11, color: tc.barFg.withValues(alpha: 0.4))),
+                  Text('200', style: TextStyle(fontSize: 11, color: tc.barFg.withValues(alpha: 0.4))),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showAutoScrollSpeedSheet() {
+    var speed = _autoScrollSpeed;
+    final tc = _readerThemeColors(
+        ref.read(settingsProvider).valueOrNull?.theme ?? AppTheme.light);
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: tc.sheetBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setModalState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            24, 24, 24, MediaQuery.of(context).padding.bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Center(
+                child: Container(
+                  width: 40, height: 4,
+                  decoration: BoxDecoration(
+                    color: tc.barFg.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('자동 스크롤 속도',
+                      style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                          color: tc.barFg)),
+                  GestureDetector(
+                    onTap: () => Navigator.pop(ctx),
+                    child: Icon(Icons.close, color: tc.barFg.withValues(alpha: 0.5)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('느림', style: TextStyle(fontSize: 12, color: tc.barFg.withValues(alpha: 0.5))),
+                  Text(
+                    speed <= _scrollSpeedSlowMax ? '느림' : speed <= _scrollSpeedNormalMax ? '보통' : '빠름',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: tc.progressColor),
+                  ),
+                  Text('빠름', style: TextStyle(fontSize: 12, color: tc.barFg.withValues(alpha: 0.5))),
+                ],
+              ),
+              Slider(
+                value: speed,
+                min: _scrollSpeedMin,
+                max: _scrollSpeedMax,
+                divisions: 39,
+                activeColor: tc.progressColor,
+                onChanged: (v) => setModalState(() => speed = v),
+                onChangeEnd: (v) {
+                  setState(() => _autoScrollSpeed = v);
+                  ref.read(settingsProvider.notifier).setAutoScrollSpeed(v);
+                  if (_autoScrollEnabled) {
+                    _startAutoScroll(); // 속도 변경 시 재시작
+                  }
+                },
+              ),
+              Text(
+                '${speed.toStringAsFixed(0)} px/s',
+                style: TextStyle(fontSize: 12, color: tc.barFg.withValues(alpha: 0.5)),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _autoScrollEnabled
+                        ? Colors.red.shade400
+                        : tc.progressColor,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
+                  ),
+                  icon: Icon(_autoScrollEnabled ? Icons.stop_circle_outlined : Icons.play_circle_outline),
+                  label: Text(_autoScrollEnabled ? '자동 스크롤 중지' : '자동 스크롤 시작',
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    if (_autoScrollEnabled) {
+                      _stopAutoScroll();
+                    } else {
+                      _startAutoScroll();
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _showGoToDialog() {
@@ -1189,6 +1556,8 @@ class _ReaderStatusBar extends StatelessWidget {
 }
 
 // ── 리더 테마 색상 ──────────────────────────────────
+
+enum _DragDir { none, horizontal, vertical }
 
 class _ReaderThemeColors {
   const _ReaderThemeColors({

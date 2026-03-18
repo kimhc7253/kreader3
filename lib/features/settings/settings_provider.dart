@@ -32,6 +32,7 @@ class AppSettings {
     this.fullScreen = false,
     this.tapLayout = TapLayout.leftRight,
     this.readerOrientation = ReaderOrientation.auto,
+    this.autoScrollSpeed = 30.0, // _scrollSpeedDefault (reader_screen.dart)
   });
 
   final double fontSize;
@@ -59,6 +60,9 @@ class AppSettings {
   /// 리더 화면 방향 고정. 기본값 auto.
   final ReaderOrientation readerOrientation;
 
+  /// 자동 스크롤 속도 (px/s). 기본값 30.0.
+  final double autoScrollSpeed;
+
   AppSettings copyWith({
     double? fontSize,
     double? lineHeight,
@@ -69,6 +73,7 @@ class AppSettings {
     bool? fullScreen,
     TapLayout? tapLayout,
     ReaderOrientation? readerOrientation,
+    double? autoScrollSpeed,
   }) {
     return AppSettings(
       fontSize: fontSize ?? this.fontSize,
@@ -80,6 +85,7 @@ class AppSettings {
       fullScreen: fullScreen ?? this.fullScreen,
       tapLayout: tapLayout ?? this.tapLayout,
       readerOrientation: readerOrientation ?? this.readerOrientation,
+      autoScrollSpeed: autoScrollSpeed ?? this.autoScrollSpeed,
     );
   }
 }
@@ -100,6 +106,7 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
     final fullScreenStr = await storage.getSetting('fullScreen');
     final tapLayoutStr = await storage.getSetting('tapLayout');
     final readerOrientationStr = await storage.getSetting('readerOrientation');
+    final autoScrollSpeedStr = await storage.getSetting('autoScrollSpeed');
     return AppSettings(
       fontSize:
           fontSizeStr != null ? double.tryParse(fontSizeStr) ?? 16.0 : 16.0,
@@ -127,6 +134,9 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
               (t) => t.name == readerOrientationStr,
               orElse: () => ReaderOrientation.auto)
           : ReaderOrientation.auto,
+      autoScrollSpeed: autoScrollSpeedStr != null
+          ? double.tryParse(autoScrollSpeedStr) ?? 30.0
+          : 30.0,
     );
   }
 
@@ -197,5 +207,14 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
         .setSetting('readerOrientation', orientation.name);
     state = AsyncData((state.valueOrNull ?? const AppSettings())
         .copyWith(readerOrientation: orientation));
+  }
+
+  Future<void> setAutoScrollSpeed(double speed) async {
+    final clamped = speed.clamp(5.0, 200.0); // _scrollSpeedMin ~ _scrollSpeedMax
+    await ref
+        .read(storageServiceProvider)
+        .setSetting('autoScrollSpeed', '$clamped');
+    state = AsyncData((state.valueOrNull ?? const AppSettings())
+        .copyWith(autoScrollSpeed: clamped));
   }
 }

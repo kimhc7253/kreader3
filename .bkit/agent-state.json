@@ -2,12 +2,12 @@
   "version": "1.0",
   "enabled": false,
   "teamName": "",
-  "feature": "",
+  "feature": "ebook-reader",
   "pdcaPhase": "plan",
   "orchestrationPattern": "leader",
   "ctoAgent": "opus",
-  "startedAt": "2026-02-13T00:11:56.936Z",
-  "lastUpdated": "2026-02-13T00:16:41.779Z",
+  "startedAt": "2026-03-18T10:16:21.845Z",
+  "lastUpdated": "2026-03-18T10:17:13.924Z",
   "teammates": [],
   "progress": {
     "totalTasks": 0,
@@ -17,5 +17,5 @@
     "pendingTasks": 0
   },
   "recentMessages": [],
-  "sessionId": "3d13b762-c37d-49f2-a519-e46eec4ced98"
+  "sessionId": "52bcba97-b98d-4fa4-8344-f8f66d34815d"
 }

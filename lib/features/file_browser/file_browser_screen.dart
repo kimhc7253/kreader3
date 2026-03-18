@@ -111,11 +111,14 @@ class FileBrowserScreen extends ConsumerStatefulWidget {
     super.key,
     _BrowserMode mode = _BrowserMode.pick,
     String? initialPath,
+    void Function(String filePath)? onFilePicked,
   })  : _mode = mode,
-        _initialPath = initialPath;
+        _initialPath = initialPath,
+        _onFilePicked = onFilePicked;
 
   final _BrowserMode _mode;
   final String? _initialPath;
+  final void Function(String filePath)? _onFilePicked;
 
   @override
   ConsumerState<FileBrowserScreen> createState() => _FileBrowserScreenState();
@@ -224,7 +227,11 @@ class _FileBrowserScreenState extends ConsumerState<FileBrowserScreen> {
         _toggleSelection(entity.path);
       } else if (widget._mode == _BrowserMode.pick &&
           _isPickableFile(entity)) {
-        Navigator.pop(context, entity.path);
+        if (widget._onFilePicked != null) {
+          widget._onFilePicked!(entity.path);
+        } else {
+          Navigator.pop(context, entity.path);
+        }
       }
     }
   }
@@ -375,7 +382,9 @@ class _FileBrowserScreenState extends ConsumerState<FileBrowserScreen> {
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (_handlePop()) Navigator.pop(context);
+        if (_handlePop() && widget._onFilePicked == null) {
+          Navigator.pop(context);
+        }
       },
       child: Scaffold(
         backgroundColor: sc.bg,

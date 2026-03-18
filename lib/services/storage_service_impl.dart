@@ -63,6 +63,20 @@ class StorageServiceImpl implements StorageService {
   }
 
   @override
+  Future<void> addBookWithoutLibrary(model.Book book) async {
+    await _db.into(_db.books).insertOnConflictUpdate(BooksCompanion(
+          id: Value(book.id),
+          title: Value(book.title),
+          filePath: Value(book.filePath),
+          fileType: Value(book.fileType.name),
+          coverPath: Value(book.coverPath),
+          inLibrary: const Value(false),
+          addedAt: Value(book.addedAt),
+          updatedAt: Value(book.updatedAt),
+        ));
+  }
+
+  @override
   Future<void> deleteBook(String bookId) async {
     await (_db.update(_db.books)..where((t) => t.id.equals(bookId)))
         .write(const BooksCompanion(inLibrary: Value(false)));
