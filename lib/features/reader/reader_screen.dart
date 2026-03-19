@@ -162,22 +162,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     }
   }
 
-  Future<void> _initAutoBrightness() async {
-    _hasSensor = await LightSensor.hasSensor();
-    if (mounted) setState(() {});
-    if (_hasSensor && _autoBrightnessEnabled) {
-      _subscribeLuxStream();
-    } else {
-      ScreenBrightness().setScreenBrightness(_brightness);
-    }
-  }
-
   Future<void> _loadBook() async {
     try {
       final storage = ref.read(storageServiceProvider);
       // getBooks()는 inLibrary=true만 반환 → 최근이력에서 열 때 soft-delete된 책도 포함
       final book = await storage.getBookById(widget.bookId);
       if (book == null) throw Exception('책을 찾을 수 없습니다.');
+      if (!mounted) return;
       setState(() => _book = book);
 
       final pos = await storage.getPosition(widget.bookId, entryPath: widget.entryPath);
@@ -233,6 +224,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   Future<void> _loadTxtFromBytes(Uint8List bytes, ReadingPosition? pos) async {
     final result = await CharsetDetector.autoDecode(bytes);
     final lines = result.string.split('\n');
+    if (!mounted) return;
     setState(() => _txtLines = lines);
 
     if (pos != null && pos.progressPercent > 0) {
@@ -250,6 +242,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       document: EpubDocument.openFile(File(path)),
       epubCfi: pos?.cfi,
     );
+    if (!mounted) return;
     _attachEpubListener(controller);
     setState(() => _epubController = controller);
   }
@@ -260,6 +253,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       document: EpubDocument.openData(bytes),
       epubCfi: pos?.cfi,
     );
+    if (!mounted) return;
     _attachEpubListener(controller);
     setState(() => _epubController = controller);
   }

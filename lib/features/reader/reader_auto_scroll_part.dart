@@ -34,6 +34,7 @@ extension _ReaderAutoScrollExtension on _ReaderScreenState {
   }
 
   void _stopAutoScroll() {
+    _scrollGeneration++; // 진행 중인 scroll 체인 즉시 무효화
     _manualScrollResumeTimer?.cancel();
     _manualScrolling = false;
     _scrollOffsetController.animateScroll(offset: 0, duration: Duration.zero);
