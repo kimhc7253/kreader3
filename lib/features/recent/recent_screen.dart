@@ -241,7 +241,7 @@ class RecentScreen extends ConsumerWidget {
   }
 }
 
-class _RecentItem extends ConsumerWidget {
+class _RecentItem extends ConsumerStatefulWidget {
   const _RecentItem({
     required this.entry,
     required this.rc,
@@ -253,18 +253,59 @@ class _RecentItem extends ConsumerWidget {
   final AppTheme appTheme;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_RecentItem> createState() => _RecentItemState();
+}
+
+class _RecentItemState extends ConsumerState<_RecentItem> {
+  late Future<(Book?, String?)> _dataFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _dataFuture = _loadData();
+  }
+
+  @override
+  void didUpdateWidget(covariant _RecentItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.entry.bookId != widget.entry.bookId ||
+        oldWidget.entry.entryPath != widget.entry.entryPath) {
+      _dataFuture = _loadData();
+    }
+  }
+
+  Future<(Book?, String?)> _loadData() async {
+    final book = await ref
+        .read(storageServiceProvider)
+        .getBookById(widget.entry.bookId);
+    if (widget.entry.entryPath == null) return (book, null);
+    final decoded =
+        await decodeZipEntryName(widget.entry.entryPath!.split('/').last);
+    return (book, decoded);
+  }
+
+  void _resume(BuildContext context) {
+    if (widget.entry.entryPath != null) {
+      context.push(
+          '/reader/${widget.entry.bookId}?entryPath=${Uri.encodeComponent(widget.entry.entryPath!)}');
+    } else {
+      context.push('/reader/${widget.entry.bookId}');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return FutureBuilder<(Book?, String?)>(
-      future: _loadData(ref),
+      future: _dataFuture,
       builder: (context, snapshot) {
         final book = snapshot.data?.$1;
         final decodedEntryName = snapshot.data?.$2;
         final title = decodedEntryName != null
             ? '${book?.title ?? ''} / $decodedEntryName'
             : book?.title ?? '';
-        final progress = entry.lastPosition.progressPercent;
+        final progress = widget.entry.lastPosition.progressPercent;
         final progressText = '${(progress * 100).toStringAsFixed(0)}%';
-        final tc = _recentTypeColors(book?.fileType, appTheme);
+        final tc = _recentTypeColors(book?.fileType, widget.appTheme);
 
         return GestureDetector(
           onTap: () => _resume(context),
@@ -307,7 +348,7 @@ class _RecentItem extends ConsumerWidget {
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,
-                                color: rc.itemTitleColor,
+                                color: widget.rc.itemTitleColor,
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -329,13 +370,13 @@ class _RecentItem extends ConsumerWidget {
                       Text(
                         progressText,
                         style: TextStyle(
-                            fontSize: 12, color: rc.percentageColor),
+                            fontSize: 12, color: widget.rc.percentageColor),
                       ),
                     ],
                   ),
                 ),
               ),
-              Divider(height: 1, color: rc.dividerColor),
+              Divider(height: 1, color: widget.rc.dividerColor),
             ],
           ),
         );
@@ -343,19 +384,4 @@ class _RecentItem extends ConsumerWidget {
     );
   }
 
-  Future<(Book?, String?)> _loadData(WidgetRef ref) async {
-    final book =
-        await ref.read(storageServiceProvider).getBookById(entry.bookId);
-    if (entry.entryPath == null) return (book, null);
-    final decoded = await decodeZipEntryName(entry.entryPath!.split('/').last);
-    return (book, decoded);
-  }
-
-  void _resume(BuildContext context) {
-    if (entry.entryPath != null) {
-      context.push('/reader/${entry.bookId}?entryPath=${entry.entryPath}');
-    } else {
-      context.push('/reader/${entry.bookId}');
-    }
-  }
 }

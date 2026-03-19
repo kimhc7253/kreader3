@@ -12,8 +12,8 @@ typedef _Entry = ({String rawName, String displayName});
 final _archiveEntriesProvider =
     FutureProvider.family<List<_Entry>, String>((ref, bookId) async {
   final storage = ref.watch(storageServiceProvider);
-  final books = await storage.getBooks();
-  final book = books.firstWhere((b) => b.id == bookId);
+  final book = await storage.getBookById(bookId);
+  if (book == null) throw Exception('책을 찾을 수 없습니다.');
 
   final bytes = await File(book.filePath).readAsBytes();
   final archive = ZipDecoder().decodeBytes(bytes);

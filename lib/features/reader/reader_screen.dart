@@ -36,8 +36,14 @@ typedef _ZipArgs = ({String zipPath, String entryName});
 Future<Uint8List> _readZipEntry(_ZipArgs args) async {
   final zipBytes = await File(args.zipPath).readAsBytes();
   final archive = ZipDecoder().decodeBytes(zipBytes);
-  final entry = archive.files.firstWhere((f) => f.name == args.entryName);
-  return Uint8List.fromList(entry.content as List<int>);
+  final entry = archive.files.cast<ArchiveFile?>().firstWhere(
+    (f) => f?.name == args.entryName,
+    orElse: () => null,
+  );
+  if (entry == null) throw Exception('ZIP 내 파일을 찾을 수 없습니다: ${args.entryName}');
+  final content = entry.content;
+  if (content == null) throw Exception('파일 내용이 비어 있습니다: ${args.entryName}');
+  return Uint8List.fromList(content);
 }
 
 class ReaderScreen extends ConsumerStatefulWidget {
@@ -71,6 +77,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   // EPUB
   EpubController? _epubController;
   Timer? _epubSaveDebounceTimer;
+  VoidCallback? _epubValueListener;
 
   // 밝기
   double _brightness = 0.5;
@@ -252,11 +259,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   }
 
   void _attachEpubListener(EpubController controller) {
-    controller.currentValueListenable.addListener(() {
+    _epubValueListener = () {
       _epubSaveDebounceTimer?.cancel();
       _epubSaveDebounceTimer =
           Timer(const Duration(seconds: 1), _saveEpubPosition);
-    });
+    };
+    controller.currentValueListenable.addListener(_epubValueListener!);
   }
 
   // ── 위치 저장 ──────────────────────────────────────
@@ -268,7 +276,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   }
 
   Future<void> _saveTxtPosition() async {
-    if (_book == null || _txtLines == null) return;
+    if (!mounted || _book == null || _txtLines == null) return;
     final totalLines = _txtLines!.length;
     final progress =
         totalLines > 1 ? (_firstVisibleLine / (totalLines - 1)).clamp(0.0, 1.0) : 0.0;
@@ -282,14 +290,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   }
 
   Future<void> _saveEpubPosition() async {
-    if (_book == null || _epubController == null) return;
+    if (!mounted || _book == null || _epubController == null) return;
     final cfi = _epubController!.generateEpubCfi();
     if (cfi == null) return;
     await ref.read(storageServiceProvider).savePosition(ReadingPosition(
           bookId: _book!.id,
           entryPath: widget.entryPath,
           cfi: cfi,
-          progressPercent: 0,
+          progressPercent: _currentProgress(),
           savedAt: DateTime.now(),
         ));
   }
@@ -305,6 +313,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     _luxSub?.cancel();
     _luxDebounceTimer?.cancel();
     _itemPositionsListener.itemPositions.removeListener(_onItemPositionsChanged);
+    if (_epubValueListener != null) {
+      _epubController?.currentValueListenable.removeListener(_epubValueListener!);
+    }
     _epubController?.dispose();
     ScreenBrightness().resetScreenBrightness();
     // 전체화면·방향 해제: 다른 화면에서 복원되도록
@@ -1374,8 +1385,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
             builder: (context, value, _) {
               final total = toc.length;
               final current = value?.chapterNumber ?? 0;
-              final progress =
-                  total > 0 ? (current / total).clamp(0.0, 1.0) : 0.0;
+              final progress = total > 1
+                  ? ((current - 1) / (total - 1)).clamp(0.0, 1.0)
+                  : 0.0;
               final chapterInfo = total > 0 ? '$current/$total챕터' : '';
               return _ReaderStatusBar(
                 progress: progress,
