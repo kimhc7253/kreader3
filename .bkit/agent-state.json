@@ -1,25 +1,14 @@
 {
   "version": "1.0",
-  "enabled": true,
+  "enabled": false,
   "teamName": "",
   "feature": "ebook-reader",
   "pdcaPhase": "plan",
   "orchestrationPattern": "leader",
   "ctoAgent": "opus",
-  "startedAt": "2026-03-19T09:19:11.979Z",
-  "lastUpdated": "2026-03-19T09:20:42.199Z",
-  "teammates": [
-    {
-      "name": "a51b6c95fe3dc819c",
-      "role": "bkit:code-analyzer",
-      "model": "sonnet",
-      "status": "completed",
-      "currentTask": null,
-      "taskId": null,
-      "startedAt": "2026-03-19T09:19:11.980Z",
-      "lastActivityAt": "2026-03-19T09:20:42.198Z"
-    }
-  ],
+  "startedAt": "2026-03-19T09:34:19.968Z",
+  "lastUpdated": "2026-03-19T09:35:19.278Z",
+  "teammates": [],
   "progress": {
     "totalTasks": 0,
     "completedTasks": 0,

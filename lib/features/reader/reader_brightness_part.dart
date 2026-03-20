@@ -3,8 +3,13 @@ part of 'reader_screen.dart';
 
 extension _ReaderBrightnessExtension on _ReaderScreenState {
   Future<void> _initAutoBrightness() async {
-    _hasSensor = await LightSensor.hasSensor();
-    if (mounted) setState(() {});
+    try {
+      _hasSensor = await LightSensor.hasSensor();
+    } catch (_) {
+      _hasSensor = false;
+    }
+    if (!mounted) return;
+    setState(() {});
     if (_hasSensor && _autoBrightnessEnabled) {
       _subscribeLuxStream();
     } else {

@@ -27,7 +27,7 @@ extension _ReaderAutoScrollExtension on _ReaderScreenState {
             duration: _scrollAnimDuration,
             curve: Curves.linear,
           )
-          .then((_) => scroll());
+          .then((_) => scroll(), onError: (_) {});
     }
 
     scroll();

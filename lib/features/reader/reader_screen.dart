@@ -40,10 +40,6 @@ const double _scrollDragSensitivity = 0.5;
 const Duration _scrollAnimDuration = Duration(milliseconds: 1500);
 const double _scrollAnimMultiplier = 1.5;
 
-// 백그라운드 isolate: 일반 파일 읽기
-Future<Uint8List> _readFileBytes(String path) async {
-  return File(path).readAsBytes();
-}
 
 // 백그라운드 isolate: ZIP에서 엔트리 추출
 typedef _ZipArgs = ({String zipPath, String entryName});
@@ -172,6 +168,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       setState(() => _book = book);
 
       final pos = await storage.getPosition(widget.bookId, entryPath: widget.entryPath);
+      if (!mounted) return;
       await storage.recordOpen(widget.bookId, entryPath: widget.entryPath);
       ref.invalidate(recentProvider);
 
@@ -182,6 +179,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
             '?entryPath=${Uri.encodeComponent(widget.entryPath!)}';
       }
       await storage.setSetting('last_location', lastLocation);
+      if (!mounted) return;
 
       if (book.fileType == FileType.zip && widget.entryPath != null) {
         // ZIP 내 파일명 디코딩 (CP949 등 non-UTF-8 대응)
@@ -195,13 +193,15 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
           _readZipEntry,
           (zipPath: book.filePath, entryName: entryName),
         );
+        if (!mounted) return;
         if (entryName.endsWith('.epub')) {
           await _loadEpubFromBytes(bytes, pos);
         } else {
           await _loadTxtFromBytes(bytes, pos);
         }
       } else if (book.fileType == FileType.txt) {
-        final bytes = await compute(_readFileBytes, book.filePath);
+        final bytes = await File(book.filePath).readAsBytes();
+        if (!mounted) return;
         await _loadTxtFromBytes(bytes, pos);
       } else {
         await _loadEpub(book.filePath, pos);
@@ -277,7 +277,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     _brightnessIndicatorTimer?.cancel();
     _luxSub?.cancel();
     _luxDebounceTimer?.cancel();
-    _itemPositionsListener.itemPositions.removeListener(_onItemPositionsChanged);
+    if (_txtLines != null) {
+      _itemPositionsListener.itemPositions.removeListener(_onItemPositionsChanged);
+    }
     if (_epubValueListener != null) {
       _epubController?.currentValueListenable.removeListener(_epubValueListener!);
     }
@@ -812,7 +814,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) => StatefulBuilder(
-        builder: (context, setModalState) {
+        builder: (innerCtx, setModalState) {
           void syncFromSlider(double val) {
             if (syncing) return;
             syncing = true;
@@ -857,8 +859,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
               20,
               24,
               20,
-              MediaQuery.of(context).viewInsets.bottom +
-                  MediaQuery.of(context).padding.bottom +
+              MediaQuery.of(innerCtx).viewInsets.bottom +
+                  MediaQuery.of(innerCtx).padding.bottom +
                   20,
             ),
             child: Column(
@@ -1060,12 +1062,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       context: context,
       backgroundColor: tc.sheetBg,
       builder: (ctx) => StatefulBuilder(
-        builder: (context, setModalState) => Padding(
+        builder: (innerCtx, setModalState) => Padding(
           padding: EdgeInsets.fromLTRB(
             24,
             24,
             24,
-            MediaQuery.of(context).padding.bottom + 24,
+            MediaQuery.of(innerCtx).padding.bottom + 24,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
