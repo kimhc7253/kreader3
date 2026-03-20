@@ -1,12 +1,10 @@
 {
-  "sessionCount": 20,
+  "sessionCount": 21,
   "lastSession": {
-    "startedAt": "2026-03-19T09:05:28.791Z",
+    "startedAt": "2026-03-20T12:41:22.856Z",
     "platform": "claude",
     "level": "Starter"
   },
-  "currentFeature": "auto-scroll",
-  "phase": "completed",
-  "matchRate": 90,
-  "completedAt": "2026-03-18T15:45:00.000Z"
+  "currentFeature": "free-ebook-search",
+  "phase": "plan"
 }

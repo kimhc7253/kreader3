@@ -445,7 +445,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
             top: 0,
             bottom: 0,
             left: 0,
-            width: MediaQuery.of(context).size.width * 0.15,
+            width: MediaQuery.of(context).size.width * 0.05,
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
               onVerticalDragUpdate: (details) {
