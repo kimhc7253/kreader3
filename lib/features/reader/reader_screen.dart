@@ -34,8 +34,8 @@ part 'reader_widgets_part.dart';
 const double _scrollSpeedMin = 5.0;
 const double _scrollSpeedMax = 200.0;
 const double _scrollSpeedDefault = 30.0;
-const double _scrollSpeedSlowMax = 25.0;
-const double _scrollSpeedNormalMax = 60.0;
+const double _scrollSpeedSlowMax = 40.0;
+const double _scrollSpeedNormalMax = 90.0;
 const double _scrollDragSensitivity = 0.5;
 const Duration _scrollAnimDuration = Duration(milliseconds: 1500);
 const double _scrollAnimMultiplier = 1.5;
@@ -635,10 +635,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                       if (_autoScrollEnabled) {
                         _stopAutoScroll();
                       } else {
-                        _showAutoScrollSpeedSheet();
+                        _showAutoScrollPauseDialog();
                       }
                     },
-                    onLongPress: _showAutoScrollSpeedSheet,
                   ),
                 ),
               if (_txtLines != null)

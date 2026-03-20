@@ -44,148 +44,85 @@ extension _ReaderAutoScrollExtension on _ReaderScreenState {
   void _showAutoScrollPauseDialog() {
     final tc = _readerThemeColors(
         ref.read(settingsProvider).valueOrNull?.theme ?? AppTheme.light);
+    setState(() => _controlsVisible = true);
     bool stoppedByUser = false;
     showDialog<void>(
       context: context,
       barrierDismissible: true,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: tc.sheetBg,
-        title: Text('자동 스크롤 일시정지',
-            style: TextStyle(color: tc.barFg, fontSize: 16)),
-        actionsAlignment: MainAxisAlignment.center,
-        actions: [
-          TextButton(
-            child: const Text('자동 스크롤 중지',
-                style: TextStyle(color: Colors.red, fontSize: 15)),
-            onPressed: () {
-              stoppedByUser = true;
-              Navigator.pop(ctx);
-            },
-          ),
-        ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (innerCtx, setDialogState) {
+          final speed = _autoScrollSpeed;
+          final speedLabel = speed <= _scrollSpeedSlowMax
+              ? '느림'
+              : speed <= _scrollSpeedNormalMax
+                  ? '보통'
+                  : '빠름';
+          return Dialog(
+            alignment: const Alignment(0, 0.4),
+            backgroundColor: tc.sheetBg,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(speedLabel,
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: tc.progressColor)),
+                      Text('${speed.round()} px/s',
+                          style: TextStyle(
+                              fontSize: 13,
+                              color: tc.barFg.withValues(alpha: 0.6))),
+                    ],
+                  ),
+                  Slider(
+                    value: speed,
+                    min: _scrollSpeedMin,
+                    max: _scrollSpeedMax,
+                    divisions: 39,
+                    activeColor: tc.progressColor,
+                    onChanged: (v) => setDialogState(() => _autoScrollSpeed = v),
+                    onChangeEnd: (v) =>
+                        ref.read(settingsProvider.notifier).setAutoScrollSpeed(v),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      IconButton(
+                        iconSize: 40,
+                        icon: const Icon(Icons.play_circle_outline),
+                        color: tc.progressColor,
+                        onPressed: () => Navigator.pop(innerCtx),
+                      ),
+                      const SizedBox(width: 16),
+                      IconButton(
+                        iconSize: 40,
+                        icon: const Icon(Icons.stop_circle_outlined),
+                        color: Colors.red.shade400,
+                        onPressed: () {
+                          stoppedByUser = true;
+                          Navigator.pop(innerCtx);
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     ).then((_) {
       if (!stoppedByUser && mounted) {
+        setState(() => _controlsVisible = false);
         _startAutoScroll();
       }
     });
-  }
-
-  void _showAutoScrollSpeedSheet() {
-    var speed = _autoScrollSpeed;
-    final tc = _readerThemeColors(
-        ref.read(settingsProvider).valueOrNull?.theme ?? AppTheme.light);
-
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: tc.sheetBg,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setModalState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            24, 24, 24, MediaQuery.of(context).padding.bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Center(
-                child: Container(
-                  width: 40, height: 4,
-                  decoration: BoxDecoration(
-                    color: tc.barFg.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('자동 스크롤 속도',
-                      style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w600,
-                          color: tc.barFg)),
-                  GestureDetector(
-                    onTap: () => Navigator.pop(ctx),
-                    child: Icon(Icons.close, color: tc.barFg.withValues(alpha: 0.5)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('느림', style: TextStyle(fontSize: 12, color: tc.barFg.withValues(alpha: 0.5))),
-                  Text(
-                    speed <= _scrollSpeedSlowMax
-                        ? '느림'
-                        : speed <= _scrollSpeedNormalMax
-                            ? '보통'
-                            : '빠름',
-                    style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: tc.progressColor),
-                  ),
-                  Text('빠름', style: TextStyle(fontSize: 12, color: tc.barFg.withValues(alpha: 0.5))),
-                ],
-              ),
-              Slider(
-                value: speed,
-                min: _scrollSpeedMin,
-                max: _scrollSpeedMax,
-                divisions: 39,
-                activeColor: tc.progressColor,
-                onChanged: (v) => setModalState(() => speed = v),
-                onChangeEnd: (v) {
-                  setState(() => _autoScrollSpeed = v);
-                  ref.read(settingsProvider.notifier).setAutoScrollSpeed(v);
-                  if (_autoScrollEnabled) {
-                    _startAutoScroll();
-                  }
-                },
-              ),
-              Text(
-                '${speed.toStringAsFixed(0)} px/s',
-                style: TextStyle(fontSize: 12, color: tc.barFg.withValues(alpha: 0.5)),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _autoScrollEnabled
-                        ? Colors.red.shade400
-                        : tc.progressColor,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
-                  ),
-                  icon: Icon(_autoScrollEnabled
-                      ? Icons.stop_circle_outlined
-                      : Icons.play_circle_outline),
-                  label: Text(
-                      _autoScrollEnabled ? '자동 스크롤 중지' : '자동 스크롤 시작',
-                      style: const TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.w600)),
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    if (_autoScrollEnabled) {
-                      _stopAutoScroll();
-                    } else {
-                      _startAutoScroll();
-                    }
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   Widget _buildSpeedIndicator(_ReaderThemeColors tc) {
@@ -201,7 +138,7 @@ extension _ReaderAutoScrollExtension on _ReaderScreenState {
     return Positioned(
       left: 24,
       right: 24,
-      bottom: 80,
+      top: 80,
       child: IgnorePointer(
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
